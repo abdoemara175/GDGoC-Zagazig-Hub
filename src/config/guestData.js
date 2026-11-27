@@ -28,8 +28,6 @@ export const HIGH_BOARD_LIST = [
   { name: 'Hana Mohamed Saleh', role: 'HR Lead' },
   { name: 'Esraa Mohamed Elsaht', role: 'HR Co-Lead' },
   { name: 'Omnia Osama', role: 'HR Co-Lead' },
-  { name: 'Seif Mosbah Ibrahim Mohamed', role: 'HR Co-Lead' },
-  { name: 'Mariam Reda Mohamed', role: 'HR Co-Lead' },
 ];
 
 export const TRACK_LEADS_LIST = [
