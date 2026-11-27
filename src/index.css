@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f3ede2;
+  --paper-card: rgba(255, 252, 245, 0.94);
+  --paper-sm: #fffdf7;
+  --ink: #231f2e;
+  --mute: #6b6478;
+  --gdg-blue: #4285f4;
+  --gdg-red: #ea4335;
+  --gdg-yellow: #fbbc04;
+  --gdg-green: #34a853;
+}
+
+html.dark {
+  --paper: #12101a;
+  --paper-card: #1b1827;
+  --paper-sm: #252136;
+  --ink: #f3eee6;
+  --mute: #b4acc7;
+}
+
+body {
+  margin: 0;
+  font-family: 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  min-height: 100vh;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at top right, rgba(66, 133, 244, 0.1), transparent 45%),
+    radial-gradient(ellipse at bottom left, rgba(52, 168, 83, 0.1), transparent 45%);
+  background-attachment: fixed;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.font-display {
+  font-family: 'Lilita One', 'Cairo', sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.paper-card {
+  background: var(--paper-card);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.paper-card-sm {
+  background: var(--paper-sm);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+html.dark .paper-card {
+  border-color: #3f3959;
+  box-shadow: 5px 5px 0 #08070d;
+}
+
+html.dark .paper-card-sm {
+  border-color: #3f3959;
+  box-shadow: 3px 3px 0 #08070d;
+}
+
+.paper-btn {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  font-weight: 800;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  cursor: pointer;
+}
+
+html.dark .paper-btn {
+  border-color: #4a4368;
+  box-shadow: 3px 3px 0 #08070d;
+}
+
+.paper-btn:hover:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.paper-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.paper-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+html.dark .bg-white,
+html.dark .bg-\[\#fffdf0\] {
+  background-color: var(--paper-sm) !important;
+  color: var(--ink) !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #161321 !important;
+  color: var(--ink) !important;
+  border-color: #4a4368 !important;
+}

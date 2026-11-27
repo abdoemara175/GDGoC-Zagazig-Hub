@@ -1,0 +1,328 @@
+import { useState } from 'react';
+import { Plus, Trash2, Megaphone, MessageSquare, ClipboardList, ExternalLink } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import BestMembersCard from './BestMembersCard';
+import ApprovalPanel from './ApprovalPanel';
+
+export default function TrackWorkspace({ user, track, data, actions }) {
+  const { t } = useLanguage();
+  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [showAnnForm, setShowAnnForm] = useState(false);
+  const [showFbForm, setShowFbForm] = useState(false);
+
+  const [taskForm, setTaskForm] = useState({ title: '', description: '', links: '', deadline: '' });
+  const [annForm, setAnnForm] = useState({ title: '', body: '', kind: 'update' });
+  const [fbForm, setFbForm] = useState({ taskId: '', studentId: '', text: '' });
+
+  const tasks = data.tasks.filter((x) => x.trackId === track.id);
+  const announcements = data.announcements.filter((x) => x.trackId === track.id);
+  const feedback = data.feedback.filter((x) => x.trackId === track.id);
+  const trackMembers = data.users.filter(
+    (u) => u.role === 'member' && (u.trackIds || []).includes(track.id)
+  );
+  const bestInfo = data.bestMembers?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
+
+  const handleCreateTask = async (e) => {
+    e.preventDefault();
+    const links = taskForm.links
+      .split(/\s+/)
+      .map((s) => s.trim())
+      .filter((s) => /^https?:\/\//i.test(s));
+    await actions.createTask({ ...taskForm, links, trackId: track.id });
+    setTaskForm({ title: '', description: '', links: '', deadline: '' });
+    setShowTaskForm(false);
+  };
+
+  const handleCreateAnn = async (e) => {
+    e.preventDefault();
+    await actions.addAnnouncement({ ...annForm, trackId: track.id });
+    setAnnForm({ title: '', body: '', kind: 'update' });
+    setShowAnnForm(false);
+  };
+
+  const handleCreateFb = async (e) => {
+    e.preventDefault();
+    await actions.addFeedback({
+      trackId: track.id,
+      taskId: fbForm.taskId || tasks[0]?.id || '',
+      studentId: fbForm.studentId || trackMembers[0]?.id || '',
+      text: fbForm.text,
+    });
+    setFbForm({ taskId: '', studentId: '', text: '' });
+    setShowFbForm(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Track Header */}
+      <div className="paper-card p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <img
+            src={`${import.meta.env.BASE_URL}${track.image}`}
+            alt={track.name}
+            className="w-14 h-14 rounded-2xl object-cover border-2 border-[#231f2e]"
+          />
+          <div>
+            <h2 className="font-display text-2xl" style={{ color: track.color }}>
+              {track.name}
+            </h2>
+            <p className="text-xs font-bold text-[#6b6478]">
+              {trackMembers.length} {t('role_member')} · {tasks.length} {t('tasks')}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Best Members (Visible to High Board & Leads ONLY) */}
+      <BestMembersCard
+        trackId={track.id}
+        bestInfo={bestInfo}
+        members={trackMembers}
+        canEdit={true}
+        onSave={actions.saveBestMembers}
+      />
+
+      {user.role === 'lead' && (
+        <ApprovalPanel
+          currentUser={user}
+          users={data.users.filter((u) => (u.trackIds || []).includes(track.id))}
+          onToggleActive={actions.toggleUserActive}
+        />
+      )}
+
+      <div className="grid lg:grid-cols-3 gap-5 items-start">
+        {/* Tasks Column */}
+        <section className="paper-card p-5 lg:col-span-2 space-y-4">
+          <div className="flex items-center justify-between border-b-2 border-dashed border-[#231f2e]/20 pb-3">
+            <h3 className="font-display text-xl flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-[#4285F4]" />
+              {t('tasks')}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowTaskForm((v) => !v)}
+              className="paper-btn bg-[#4285F4] text-white px-3 py-1.5 text-xs flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" /> {t('addTask')}
+            </button>
+          </div>
+
+          {showTaskForm && (
+            <form onSubmit={handleCreateTask} className="paper-card-sm p-4 space-y-3 bg-[#fffdf0]">
+              <input
+                required
+                placeholder={t('title')}
+                value={taskForm.title}
+                onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
+              />
+              <textarea
+                placeholder={t('description')}
+                value={taskForm.description}
+                onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
+                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
+              />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  type="date"
+                  required
+                  value={taskForm.deadline}
+                  onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })}
+                  className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
+                />
+                <input
+                  dir="ltr"
+                  placeholder="https://..."
+                  value={taskForm.links}
+                  onChange={(e) => setTaskForm({ ...taskForm, links: e.target.value })}
+                  className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowTaskForm(false)} className="paper-btn bg-white px-3 py-1 text-xs">
+                  {t('cancel')}
+                </button>
+                <button type="submit" className="paper-btn bg-[#34A853] text-white px-4 py-1 text-xs">
+                  {t('save')}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tasks.length === 0 ? (
+            <p className="text-sm font-bold text-[#6b6478]">{t('noTasks')}</p>
+          ) : (
+            <div className="space-y-3">
+              {tasks.map((task) => {
+                const doneCount = data.progress.filter(
+                  (p) => p.taskId === task.id && p.status === 'Done'
+                ).length;
+                return (
+                  <div key={task.id} className="paper-card-sm p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="font-extrabold text-base">{task.title}</h4>
+                        <p className="text-sm text-[#6b6478]" dir="auto">
+                          {task.description}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => actions.deleteTask(task.id)}
+                        className="paper-btn bg-[#EA4335] text-white p-1.5"
+                        title={t('delete')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#6b6478]">
+                      <span>📅 {task.deadline}</span>
+                      <span>· ✅ {doneCount}/{trackMembers.length} {t('statusDone')}</span>
+                      {(task.links || []).map((u) => (
+                        <a
+                          key={u}
+                          href={u}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#4285F4] underline"
+                        >
+                          <ExternalLink className="w-3 h-3" /> Link
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Right Column: Announcements & Feedback */}
+        <div className="space-y-5">
+          <section className="paper-card p-5 space-y-3">
+            <div className="flex items-center justify-between border-b-2 border-dashed border-[#231f2e]/20 pb-2.5">
+              <h3 className="font-display text-lg flex items-center gap-2">
+                <Megaphone className="w-5 h-5 text-[#FBBC04]" />
+                {t('announcements')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAnnForm((v) => !v)}
+                className="paper-btn bg-[#FBBC04] px-2.5 py-1 text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {showAnnForm && (
+              <form onSubmit={handleCreateAnn} className="space-y-2 bg-white p-3 rounded-xl border border-[#231f2e]">
+                <select
+                  value={annForm.kind}
+                  onChange={(e) => setAnnForm({ ...annForm, kind: e.target.value })}
+                  className="w-full border border-[#231f2e] rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                >
+                  <option value="update">Update / News</option>
+                  <option value="session_notice">Upcoming Session Notice</option>
+                </select>
+                <input
+                  required
+                  placeholder={t('title')}
+                  value={annForm.title}
+                  onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
+                  className="w-full border border-[#231f2e] rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                />
+                <textarea
+                  required
+                  placeholder={t('description')}
+                  value={annForm.body}
+                  onChange={(e) => setAnnForm({ ...annForm, body: e.target.value })}
+                  className="w-full border border-[#231f2e] rounded-lg px-2.5 py-1.5 text-xs"
+                />
+                <button type="submit" className="paper-btn bg-[#34A853] text-white px-3 py-1 text-xs">
+                  {t('save')}
+                </button>
+              </form>
+            )}
+            {announcements.length === 0 ? (
+              <p className="text-xs font-bold text-[#6b6478]">{t('noAnnouncements')}</p>
+            ) : (
+              announcements.map((a) => (
+                <div key={a.id} className="paper-card-sm p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-extrabold text-sm">{a.title}</div>
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-[var(--ink)] bg-[var(--paper)]">
+                      {a.kind === 'session_notice' ? 'Session' : 'Update'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#6b6478] mt-0.5" dir="auto">{a.body}</p>
+                </div>
+              ))
+            )}
+          </section>
+
+          <section className="paper-card p-5 space-y-3">
+            <div className="flex items-center justify-between border-b-2 border-dashed border-[#231f2e]/20 pb-2.5">
+              <h3 className="font-display text-lg flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[#34A853]" />
+                {t('feedback')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowFbForm((v) => !v)}
+                className="paper-btn bg-[#34A853] text-white px-2.5 py-1 text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {showFbForm && (
+              <form onSubmit={handleCreateFb} className="space-y-2 bg-white p-3 rounded-xl border border-[#231f2e]">
+                <select
+                  value={fbForm.studentId || trackMembers[0]?.id || ''}
+                  onChange={(e) => setFbForm({ ...fbForm, studentId: e.target.value })}
+                  className="w-full border border-[#231f2e] rounded-lg px-2 py-1.5 text-xs font-bold"
+                >
+                  {trackMembers.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={fbForm.taskId || tasks[0]?.id || ''}
+                  onChange={(e) => setFbForm({ ...fbForm, taskId: e.target.value })}
+                  className="w-full border border-[#231f2e] rounded-lg px-2 py-1.5 text-xs font-bold"
+                >
+                  {tasks.map((tk) => (
+                    <option key={tk.id} value={tk.id}>{tk.title}</option>
+                  ))}
+                </select>
+                <textarea
+                  required
+                  placeholder={t('feedbackText')}
+                  value={fbForm.text}
+                  onChange={(e) => setFbForm({ ...fbForm, text: e.target.value })}
+                  className="w-full border border-[#231f2e] rounded-lg px-2.5 py-1.5 text-xs"
+                />
+                <button type="submit" className="paper-btn bg-[#34A853] text-white px-3 py-1 text-xs">
+                  {t('save')}
+                </button>
+              </form>
+            )}
+            {feedback.length === 0 ? (
+              <p className="text-xs font-bold text-[#6b6478]">{t('noFeedback')}</p>
+            ) : (
+              feedback.map((f) => {
+                const student = trackMembers.find((m) => m.id === f.studentId);
+                return (
+                  <div key={f.id} className="paper-card-sm p-3 border-s-4 border-s-[#34A853]">
+                    <div className="text-xs font-extrabold text-[#34A853]">
+                      {student?.name || f.studentId}
+                    </div>
+                    <p className="text-xs mt-1" dir="auto">{f.text}</p>
+                  </div>
+                );
+              })
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

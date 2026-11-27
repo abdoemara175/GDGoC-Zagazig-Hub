@@ -1,0 +1,158 @@
+import { useState } from 'react';
+import { Plus, Trash2, Megaphone, ClipboardList, Info } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+
+export default function CoreTeamDashboard({ user, track, data, actions }) {
+  const { t } = useLanguage();
+  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [showAnnForm, setShowAnnForm] = useState(false);
+  const [taskForm, setTaskForm] = useState({ title: '', description: '', links: '', deadline: '' });
+  const [annForm, setAnnForm] = useState({ title: '', body: '' });
+
+  const tasks = data.tasks.filter((x) => x.trackId === track.id);
+  const announcements = data.announcements.filter((x) => x.trackId === track.id);
+
+  const handleCreateTask = async (e) => {
+    e.preventDefault();
+    const links = taskForm.links
+      .split(/\s+/)
+      .map((s) => s.trim())
+      .filter((s) => /^https?:\/\//i.test(s));
+    await actions.createTask({ ...taskForm, links, trackId: track.id });
+    setTaskForm({ title: '', description: '', links: '', deadline: '' });
+    setShowTaskForm(false);
+  };
+
+  const handleCreateAnn = async (e) => {
+    e.preventDefault();
+    await actions.addAnnouncement({ ...annForm, trackId: track.id });
+    setAnnForm({ title: '', body: '' });
+    setShowAnnForm(false);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="paper-card p-4 bg-[#fff8dc] border-s-8 border-s-[#FBBC04] flex items-center gap-3">
+        <Info className="w-5 h-5 text-[#e8a317] shrink-0" />
+        <p className="text-sm font-bold">{t('coreTeamNote')}</p>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-5 items-start">
+        <section className="paper-card p-5 lg:col-span-2 space-y-4">
+          <div className="flex items-center justify-between border-b-2 border-dashed border-[#231f2e]/20 pb-3">
+            <h3 className="font-display text-xl flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-[#4285F4]" />
+              {track.name} · {t('tasks')}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowTaskForm((v) => !v)}
+              className="paper-btn bg-[#4285F4] text-white px-3 py-1.5 text-xs flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" /> {t('addTask')}
+            </button>
+          </div>
+
+          {showTaskForm && (
+            <form onSubmit={handleCreateTask} className="paper-card-sm p-4 space-y-3 bg-[#fffdf0]">
+              <input
+                required
+                placeholder={t('title')}
+                value={taskForm.title}
+                onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
+              />
+              <textarea
+                placeholder={t('description')}
+                value={taskForm.description}
+                onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
+                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
+              />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  type="date"
+                  required
+                  value={taskForm.deadline}
+                  onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })}
+                  className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
+                />
+                <input
+                  dir="ltr"
+                  placeholder="https://..."
+                  value={taskForm.links}
+                  onChange={(e) => setTaskForm({ ...taskForm, links: e.target.value })}
+                  className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
+                />
+              </div>
+              <button type="submit" className="paper-btn bg-[#34A853] text-white px-4 py-1.5 text-xs">
+                {t('save')}
+              </button>
+            </form>
+          )}
+
+          {tasks.map((task) => (
+            <div key={task.id} className="paper-card-sm p-4 flex items-start justify-between gap-2">
+              <div>
+                <h4 className="font-extrabold text-base">{task.title}</h4>
+                <p className="text-sm text-[#6b6478]" dir="auto">{task.description}</p>
+                <span className="text-xs font-bold text-[#6b6478]">📅 {task.deadline}</span>
+              </div>
+              {task.createdBy === user.id && (
+                <button
+                  type="button"
+                  onClick={() => actions.deleteTask(task.id)}
+                  className="paper-btn bg-[#EA4335] text-white p-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+
+        <section className="paper-card p-5 space-y-3">
+          <div className="flex items-center justify-between border-b-2 border-dashed border-[#231f2e]/20 pb-2.5">
+            <h3 className="font-display text-lg flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-[#FBBC04]" />
+              {t('announcements')}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowAnnForm((v) => !v)}
+              className="paper-btn bg-[#FBBC04] px-2.5 py-1 text-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {showAnnForm && (
+            <form onSubmit={handleCreateAnn} className="space-y-2 bg-white p-3 rounded-xl border border-[#231f2e]">
+              <input
+                required
+                placeholder={t('title')}
+                value={annForm.title}
+                onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
+                className="w-full border border-[#231f2e] rounded-lg px-2.5 py-1.5 text-xs font-bold"
+              />
+              <textarea
+                required
+                placeholder={t('description')}
+                value={annForm.body}
+                onChange={(e) => setAnnForm({ ...annForm, body: e.target.value })}
+                className="w-full border border-[#231f2e] rounded-lg px-2.5 py-1.5 text-xs"
+              />
+              <button type="submit" className="paper-btn bg-[#34A853] text-white px-3 py-1 text-xs">
+                {t('save')}
+              </button>
+            </form>
+          )}
+          {announcements.map((a) => (
+            <div key={a.id} className="paper-card-sm p-3">
+              <div className="font-extrabold text-sm">{a.title}</div>
+              <p className="text-xs text-[#6b6478]" dir="auto">{a.body}</p>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}

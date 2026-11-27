@@ -1,0 +1,323 @@
+import {
+  signInWithEmailAndPassword,
+  signOut,
+  createUserWithEmailAndPassword,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  addDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { auth, db, EMAIL_DOMAIN, IS_LIVE, getSecondaryAuth, APPS_SCRIPT_URL } from '../config/firebase';
+import { demoBackend, generateDefaultPassword } from './demoBackend';
+import { TRACKS } from '../config/tracks';
+
+export async function loginUser(usernameOrEmail, password) {
+  if (!IS_LIVE) {
+    return demoBackend.login(usernameOrEmail, password);
+  }
+  const raw = String(usernameOrEmail || '').trim().toLowerCase();
+  const email = raw.includes('@') ? raw : `${raw}@${EMAIL_DOMAIN}`;
+  const cred = await signInWithEmailAndPassword(auth, email, password);
+  const snap = await getDoc(doc(db, 'users', cred.user.uid));
+  if (!snap.exists()) {
+    await signOut(auth);
+    throw new Error('ACCOUNT_NOT_PROVISIONED');
+  }
+  const profile = { id: snap.id, ...snap.data() };
+  if (!profile.active) {
+    await signOut(auth);
+    throw new Error('ACCOUNT_INACTIVE');
+  }
+  return profile;
+}
+
+export async function logoutUser() {
+  if (!IS_LIVE) return;
+  await signOut(auth);
+}
+
+export async function fetchPortalData(user) {
+  if (!IS_LIVE) {
+    return demoBackend.getAll(user.id);
+  }
+  const isBoard = user.role === 'high_board';
+  const isLead = ['high_board', 'lead', 'co_lead'].includes(user.role);
+  const trackIds = user.trackIds?.length ? user.trackIds : ['__none__'];
+
+  const scopedQuery = (colName) =>
+    isBoard ? collection(db, colName) : query(collection(db, colName), where('trackId', 'in', trackIds.slice(0, 10)));
+
+  const [tasksSnap, annSnap, sessSnap] = await Promise.all([
+    getDocs(scopedQuery('tasks')),
+    getDocs(scopedQuery('announcements')),
+    getDocs(
+      isBoard
+        ? collection(db, 'sessions')
+        : query(collection(db, 'sessions'), where('trackId', 'in', ['general', ...trackIds].slice(0, 10)))
+    ),
+  ]);
+
+  const progressQ =
+    user.role === 'member'
+      ? query(collection(db, 'progress'), where('studentId', '==', user.id))
+      : scopedQuery('progress');
+  const progressSnap = await getDocs(progressQ);
+
+  let feedback = [];
+  if (user.role !== 'core_team') {
+    const fbQ =
+      user.role === 'member'
+        ? query(collection(db, 'feedback'), where('studentId', '==', user.id))
+        : scopedQuery('feedback');
+    const fbSnap = await getDocs(fbQ);
+    feedback = fbSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+
+  const bestMembers = {};
+  if (isLead) {
+    const targetTracks = isBoard ? TRACKS.map((t) => t.id) : trackIds;
+    await Promise.all(
+      targetTracks.map(async (tid) => {
+        const bmSnap = await getDoc(doc(db, 'tracks', tid, 'private', 'bestMembers'));
+        if (bmSnap.exists()) bestMembers[tid] = bmSnap.data();
+      })
+    );
+  }
+
+  let users = [];
+  if (isBoard) {
+    const uSnap = await getDocs(collection(db, 'users'));
+    users = uSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } else if (user.role !== 'member') {
+    const uSnap = await getDocs(
+      query(collection(db, 'users'), where('trackIds', 'array-contains-any', trackIds.slice(0, 10)))
+    );
+    users = uSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } else {
+    users = [user];
+  }
+
+  const ticketsSnap = await getDocs(
+    isBoard
+      ? collection(db, 'supportTickets')
+      : query(collection(db, 'supportTickets'), where('authorId', '==', user.id))
+  );
+
+  const evalSnap = await getDocs(
+    isBoard
+      ? collection(db, 'sessionFeedback')
+      : query(collection(db, 'sessionFeedback'), where('authorId', '==', user.id))
+  );
+
+  const sessions = sessSnap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter(
+      (s) =>
+        isBoard ||
+        !s.targetRoles ||
+        s.targetRoles.includes('all') ||
+        s.targetRoles.includes(user.role)
+    );
+
+  return {
+    tasks: tasksSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    announcements: annSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    sessions,
+    progress: progressSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    feedback,
+    bestMembers,
+    users,
+    supportTickets: ticketsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    sessionFeedback: evalSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+  };
+}
+
+export async function createTask(user, payload) {
+  if (!IS_LIVE) return demoBackend.createTask(user.id, payload);
+  await addDoc(collection(db, 'tasks'), {
+    trackId: payload.trackId,
+    title: payload.title,
+    description: payload.description || '',
+    links: payload.links || [],
+    deadline: payload.deadline,
+    createdBy: user.id,
+    createdByName: user.name,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function deleteTask(user, taskId) {
+  if (!IS_LIVE) return demoBackend.deleteTask(user.id, taskId);
+  await deleteDoc(doc(db, 'tasks', taskId));
+}
+
+export async function setTaskProgress(user, payload) {
+  if (!IS_LIVE) return demoBackend.setProgress(user.id, payload);
+  const id = `${payload.taskId}_${user.id}`;
+  await setDoc(doc(db, 'progress', id), {
+    taskId: payload.taskId,
+    trackId: payload.trackId,
+    studentId: user.id,
+    status: payload.status,
+    submissionLink: payload.submissionLink || '',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function addAnnouncement(user, payload) {
+  if (!IS_LIVE) return demoBackend.addAnnouncement(user.id, payload);
+  await addDoc(collection(db, 'announcements'), {
+    trackId: payload.trackId,
+    title: payload.title,
+    body: payload.body,
+    authorId: user.id,
+    authorName: user.name,
+    date: new Date().toISOString().slice(0, 10),
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function addSession(user, payload) {
+  if (!IS_LIVE) return demoBackend.addSession(user.id, payload);
+  await addDoc(collection(db, 'sessions'), {
+    trackId: payload.trackId,
+    targetRoles: payload.targetRoles || ['all'],
+    title: payload.title,
+    link: payload.link,
+    extraLinks: payload.extraLinks || [],
+    date: payload.date,
+    time: payload.time || '',
+    authorId: user.id,
+    authorName: user.name,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function createSupportTicket(user, payload) {
+  if (!IS_LIVE) return demoBackend.createTicket(user.id, payload);
+  await addDoc(collection(db, 'supportTickets'), {
+    authorId: user.id,
+    authorName: user.name,
+    subject: payload.subject,
+    message: payload.message,
+    status: 'open',
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function resolveSupportTicket(adminUser, ticketId, replyText) {
+  if (!IS_LIVE) return demoBackend.resolveTicket(adminUser.id, ticketId, replyText);
+  await updateDoc(doc(db, 'supportTickets', ticketId), {
+    status: 'resolved',
+    replyText: replyText || 'Resolved',
+    resolvedBy: adminUser.id,
+    resolvedByName: adminUser.name,
+    resolvedAt: serverTimestamp(),
+  });
+}
+
+export async function addSessionFeedback(user, payload) {
+  if (!IS_LIVE) return demoBackend.addSessionFeedback(user.id, payload);
+  const id = `${payload.sessionId}_${user.id}`;
+  await setDoc(doc(db, 'sessionFeedback', id), {
+    sessionId: payload.sessionId,
+    authorId: user.id,
+    contentRating: Number(payload.contentRating),
+    instructorRating: Number(payload.instructorRating),
+    interactionRating: Number(payload.interactionRating),
+    comment: payload.comment || '',
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function addFeedback(user, payload) {
+  if (!IS_LIVE) return demoBackend.addFeedback(user.id, payload);
+  await addDoc(collection(db, 'feedback'), {
+    trackId: payload.trackId,
+    taskId: payload.taskId,
+    studentId: payload.studentId,
+    text: payload.text,
+    authorId: user.id,
+    authorName: user.name,
+    date: new Date().toISOString().slice(0, 10),
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function saveBestMembers(user, trackId, payload) {
+  if (!IS_LIVE) return demoBackend.setBestMembers(user.id, trackId, payload);
+  await setDoc(doc(db, 'tracks', trackId, 'private', 'bestMembers'), {
+    showBestMembers: Boolean(payload.showBestMembers),
+    bestMemberIds: payload.bestMemberIds.slice(0, 2),
+    updatedBy: user.id,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function provisionUser(adminUser, payload) {
+  if (!IS_LIVE) return demoBackend.createUser(adminUser.id, payload);
+  const secAuth = getSecondaryAuth();
+  const password =
+    payload.password || generateDefaultPassword(payload.name, payload.phone, payload.nationalId);
+  const cred = await createUserWithEmailAndPassword(secAuth, payload.email, password);
+  const username =
+    payload.username || payload.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+  const userDoc = {
+    name: payload.name,
+    username,
+    email: payload.email,
+    role: payload.role,
+    title: payload.title || payload.role,
+    trackIds: payload.role === 'high_board' ? TRACKS.map((t) => t.id) : payload.trackIds || [],
+    active: true,
+    createdAt: serverTimestamp(),
+  };
+  await setDoc(doc(db, 'users', cred.user.uid), userDoc);
+  await signOut(secAuth);
+
+  if (APPS_SCRIPT_URL) {
+    await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'syncMember',
+        name: payload.name,
+        phone: payload.phone || '',
+        nationalId: payload.nationalId || '',
+        email: payload.email,
+        role: payload.role,
+        track: (payload.trackIds || []).join(','),
+        password,
+      }),
+    }).catch(() => {});
+  }
+
+  return { user: { id: cred.user.uid, ...userDoc }, generatedPassword: password };
+}
+
+export async function toggleUserActive(actorUser, targetUserId, active) {
+  if (!IS_LIVE) return demoBackend.toggleUserActive(actorUser.id, targetUserId, active);
+  await updateDoc(doc(db, 'users', targetUserId), { active: Boolean(active) });
+}
+
+export async function sendEmailViaAppsScript({ to, subject, body }) {
+  if (!APPS_SCRIPT_URL) {
+    throw new Error('APPS_SCRIPT_NOT_CONFIGURED');
+  }
+  await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'sendEmail', to, subject, body }),
+  });
+}
