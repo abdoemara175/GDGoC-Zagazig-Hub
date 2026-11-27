@@ -2,6 +2,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   createUserWithEmailAndPassword,
+  updatePassword,
 } from 'firebase/auth';
 import {
   collection,
@@ -148,6 +149,7 @@ export async function createTask(user, payload) {
     title: payload.title,
     description: payload.description || '',
     links: payload.links || [],
+    imageUrl: payload.imageUrl || '',
     deadline: payload.deadline,
     createdBy: user.id,
     createdByName: user.name,
@@ -257,7 +259,7 @@ export async function saveBestMembers(user, trackId, payload) {
   if (!IS_LIVE) return demoBackend.setBestMembers(user.id, trackId, payload);
   await setDoc(doc(db, 'tracks', trackId, 'private', 'bestMembers'), {
     showBestMembers: Boolean(payload.showBestMembers),
-    bestMemberIds: payload.bestMemberIds.slice(0, 2),
+    bestMemberIds: payload.bestMemberIds.slice(0, 5),
     updatedBy: user.id,
     updatedAt: serverTimestamp(),
   });
@@ -308,6 +310,29 @@ export async function provisionUser(adminUser, payload) {
 export async function toggleUserActive(actorUser, targetUserId, active) {
   if (!IS_LIVE) return demoBackend.toggleUserActive(actorUser.id, targetUserId, active);
   await updateDoc(doc(db, 'users', targetUserId), { active: Boolean(active) });
+}
+
+export async function updateOwnCredentials(user, { newUsername, newPassword }) {
+  if (!IS_LIVE) return demoBackend.updateOwnCredentials(user.id, { newUsername, newPassword });
+  const changes = [];
+  if (newUsername && newUsername.trim() && newUsername.trim() !== user.username) {
+    await updateDoc(doc(db, 'users', user.id), { username: newUsername.trim().toLowerCase() });
+    changes.push('username');
+  }
+  if (newPassword && newPassword.trim() && auth.currentUser) {
+    await updatePassword(auth.currentUser, newPassword.trim());
+    changes.push('password');
+  }
+  if (changes.length > 0) {
+    await addDoc(collection(db, 'auditLogs'), {
+      userId: user.id,
+      userName: user.name,
+      role: user.role,
+      changes: changes.join(' & '),
+      timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      createdAt: serverTimestamp(),
+    });
+  }
 }
 
 export async function sendEmailViaAppsScript({ to, subject, body }) {

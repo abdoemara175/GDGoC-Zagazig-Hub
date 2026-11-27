@@ -124,6 +124,11 @@ export function createSeedDb() {
         trackIds: ['ai'],
         active: true,
       },
+      { id: 'u_test1', name: 'Test 1 (High Board)', username: 'test1', email: 'test1@gdg-zagazig.app', password: 'test', role: 'high_board', title: 'High Board', trackIds: allTrackIds, active: true },
+      { id: 'u_test2', name: 'Test 2 (Lead)', username: 'test2', email: 'test2@gdg-zagazig.app', password: 'test', role: 'lead', title: 'AI Lead', trackIds: ['ai'], active: true },
+      { id: 'u_test3', name: 'Test 3 (Co-Lead)', username: 'test3', email: 'test3@gdg-zagazig.app', password: 'test', role: 'co_lead', title: 'AI Co-Lead', trackIds: ['ai'], active: true },
+      { id: 'u_test4', name: 'Test 4 (Core Team)', username: 'test4', email: 'test4@gdg-zagazig.app', password: 'test', role: 'core_team', title: 'AI Core Team', trackIds: ['ai'], active: true },
+      { id: 'u_test5', name: 'Test 5 (Member)', username: 'test5', email: 'test5@gdg-zagazig.app', password: 'test', role: 'member', title: 'AI Member', trackIds: ['ai'], active: true },
     ],
     bestMembers: {
       ai: { showBestMembers: true, bestMemberIds: ['u_mem_ai_1', 'u_mem_ai_2'] },
@@ -231,6 +236,7 @@ export function createSeedDb() {
       },
     ],
     sessionFeedback: [],
+    auditLogs: [],
   };
 }
 
@@ -286,8 +292,15 @@ export class DemoBackend {
     return user.role === 'high_board' || user.trackIds.includes(trackId);
   }
 
-  _isLeadOrBoard(user) {
-    return ['high_board', 'lead', 'co_lead'].includes(user.role);
+  _isLeadOrBoard(user, trackId = null) {
+    if (user.role === 'high_board') return true;
+    const eff = trackId && user.trackRoles?.[trackId] ? user.trackRoles[trackId] : user.role;
+    return ['high_board', 'lead', 'co_lead'].includes(eff);
+  }
+
+  _roleInTrack(user, trackId) {
+    if (user.role === 'high_board') return 'high_board';
+    return user.trackRoles?.[trackId] || user.role;
   }
 
   getAll(uid) {
@@ -354,13 +367,15 @@ export class DemoBackend {
       users,
       supportTickets,
       sessionFeedback,
+      auditLogs: isBoard ? db.auditLogs || [] : [],
     };
   }
 
   createTask(uid, payload) {
     const db = this.load();
     const user = this._requireUser(db, uid);
-    if (user.role === 'member' || !this._canAccessTrack(user, payload.trackId)) {
+    const effRole = this._roleInTrack(user, payload.trackId);
+    if (effRole === 'member' || !this._canAccessTrack(user, payload.trackId)) {
       throw new Error('FORBIDDEN');
     }
     const task = {
@@ -369,6 +384,7 @@ export class DemoBackend {
       title: payload.title,
       description: payload.description || '',
       links: payload.links || [],
+      imageUrl: payload.imageUrl || '',
       deadline: payload.deadline,
       createdBy: user.id,
       createdByName: user.name,
@@ -496,7 +512,7 @@ export class DemoBackend {
   addFeedback(uid, { trackId, taskId, studentId, text }) {
     const db = this.load();
     const user = this._requireUser(db, uid);
-    if (!this._isLeadOrBoard(user) || !this._canAccessTrack(user, trackId)) {
+    if (!this._isLeadOrBoard(user, trackId) || !this._canAccessTrack(user, trackId)) {
       throw new Error('FORBIDDEN');
     }
     db.feedback.unshift({
@@ -518,7 +534,7 @@ export class DemoBackend {
     if (!this._isLeadOrBoard(user) || !this._canAccessTrack(user, trackId)) {
       throw new Error('FORBIDDEN');
     }
-    if (bestMemberIds.length > 2) throw new Error('MAX_TWO_BEST_MEMBERS');
+    if (bestMemberIds.length > 5) throw new Error('MAX_FIVE_BEST_MEMBERS');
     db.bestMembers = db.bestMembers || {};
     db.bestMembers[trackId] = { showBestMembers: Boolean(showBestMembers), bestMemberIds };
     this.save(db);
@@ -565,6 +581,32 @@ export class DemoBackend {
     }
     target.active = Boolean(active);
     this.save(db);
+  }
+
+  updateOwnCredentials(uid, { newUsername, newPassword }) {
+    const db = this.load();
+    const user = this._requireUser(db, uid);
+    const changes = [];
+    if (newUsername && newUsername.trim() && newUsername.trim() !== user.username) {
+      user.username = newUsername.trim().toLowerCase();
+      changes.push('username');
+    }
+    if (newPassword && newPassword.trim()) {
+      user.password = newPassword.trim();
+      changes.push('password');
+    }
+    if (changes.length > 0) {
+      db.auditLogs = db.auditLogs || [];
+      db.auditLogs.unshift({
+        id: 'log_' + Math.random().toString(36).slice(2, 9),
+        userId: user.id,
+        userName: user.name,
+        role: user.role,
+        changes: changes.join(' & '),
+        timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      });
+      this.save(db);
+    }
   }
 }
 

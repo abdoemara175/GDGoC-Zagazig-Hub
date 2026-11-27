@@ -9,8 +9,9 @@ export default function TrackWorkspace({ user, track, data, actions }) {
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [showAnnForm, setShowAnnForm] = useState(false);
   const [showFbForm, setShowFbForm] = useState(false);
+  const [expandedTaskId, setExpandedTaskId] = useState(null);
 
-  const [taskForm, setTaskForm] = useState({ title: '', description: '', links: '', deadline: '' });
+  const [taskForm, setTaskForm] = useState({ title: '', description: '', links: '', deadline: '', imageUrl: '' });
   const [annForm, setAnnForm] = useState({ title: '', body: '', kind: 'update' });
   const [fbForm, setFbForm] = useState({ taskId: '', studentId: '', text: '' });
 
@@ -29,8 +30,16 @@ export default function TrackWorkspace({ user, track, data, actions }) {
       .map((s) => s.trim())
       .filter((s) => /^https?:\/\//i.test(s));
     await actions.createTask({ ...taskForm, links, trackId: track.id });
-    setTaskForm({ title: '', description: '', links: '', deadline: '' });
+    setTaskForm({ title: '', description: '', links: '', deadline: '', imageUrl: '' });
     setShowTaskForm(false);
+  };
+
+  const handleTaskImageFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setTaskForm((prev) => ({ ...prev, imageUrl: String(reader.result || '') }));
+    reader.readAsDataURL(file);
   };
 
   const handleCreateAnn = async (e) => {
@@ -138,6 +147,15 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                   className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-extrabold mb-1">Attach Image (optional)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleTaskImageFile}
+                  className="w-full text-xs font-bold"
+                />
+              </div>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowTaskForm(false)} className="paper-btn bg-white px-3 py-1 text-xs">
                   {t('cancel')}
@@ -165,6 +183,13 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                         <p className="text-sm text-[#6b6478]" dir="auto">
                           {task.description}
                         </p>
+                        {task.imageUrl && (
+                          <img
+                            src={task.imageUrl}
+                            alt={task.title}
+                            className="mt-2 max-h-48 rounded-xl border-2 border-[var(--ink)] object-contain"
+                          />
+                        )}
                       </div>
                       <button
                         type="button"
@@ -178,6 +203,13 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                     <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#6b6478]">
                       <span>📅 {task.deadline}</span>
                       <span>· ✅ {doneCount}/{trackMembers.length} {t('statusDone')}</span>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedTaskId(expandedTaskId === task.id ? null : task.id)}
+                        className="paper-btn bg-[var(--paper)] text-[var(--ink)] px-2.5 py-0.5 text-[11px]"
+                      >
+                        {expandedTaskId === task.id ? 'Hide Submissions' : 'Review Submissions'}
+                      </button>
                       {(task.links || []).map((u) => (
                         <a
                           key={u}
@@ -190,6 +222,57 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                         </a>
                       ))}
                     </div>
+
+                    {expandedTaskId === task.id && (
+                      <div className="mt-2 p-3 rounded-xl bg-[var(--paper)] border border-[var(--ink)] space-y-1.5">
+                        {trackMembers.length === 0 ? (
+                          <p className="text-xs text-[var(--mute)]">No members in this track yet.</p>
+                        ) : (
+                          trackMembers.map((m) => {
+                            const prog = data.progress.find(
+                              (p) => p.taskId === task.id && p.studentId === m.id
+                            );
+                            const st = prog?.status || 'To do';
+                            return (
+                              <div
+                                key={m.id}
+                                className="flex flex-wrap items-center justify-between gap-2 text-xs border-b last:border-b-0 border-[var(--ink)]/10 pb-1.5 last:pb-0"
+                              >
+                                <span className="font-extrabold">{m.name}</span>
+                                <div className="flex items-center gap-2">
+                                  {prog?.submissionLink && (
+                                    <a
+                                      href={prog.submissionLink}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-[#4285F4] underline font-bold"
+                                    >
+                                      Link &#8599;
+                                    </a>
+                                  )}
+                                  {prog?.submissionFileName && (
+                                    <span className="text-[11px] font-bold text-[var(--mute)]">
+                                      📎 {prog.submissionFileName}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full font-extrabold border border-[var(--ink)] ${
+                                      st === 'Done'
+                                        ? 'bg-[#34A853] text-white'
+                                        : st === 'In progress'
+                                        ? 'bg-[#FBBC04] text-[#231f2e]'
+                                        : 'bg-[var(--paper-sm)] text-[var(--ink)]'
+                                    }`}
+                                  >
+                                    {st}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

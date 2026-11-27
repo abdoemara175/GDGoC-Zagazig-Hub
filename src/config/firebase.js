@@ -12,7 +12,9 @@ export const FIREBASE_CONFIG = {
 };
 
 export const EMAIL_DOMAIN = import.meta.env.VITE_EMAIL_DOMAIN || 'gdg-zagazig.app';
-export const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || '';
+export const APPS_SCRIPT_URL =
+  import.meta.env.VITE_APPS_SCRIPT_URL ||
+  'https://script.google.com/macros/s/AKfycbzOzT7eylQ_0PhvYBvgQh9N8jIW_N9FY8XQf4LpY8hBnODN_cviYJpMWyCxjRpHr2DQ/exec';
 
 // Use Demo Mode if explicitly requested via VITE_DEMO_MODE=true or if no apiKey
 export const IS_LIVE =

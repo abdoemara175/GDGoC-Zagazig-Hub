@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock, Settings, Globe, Sun, Moon, Sparkles, Compass } from 'lucide-react';
+import { Lock, Settings, Globe, Sun, Moon, Sparkles, Compass, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { IS_LIVE } from '../config/firebase';
@@ -16,6 +16,7 @@ export default function LoginPage({ onEnterGuest }) {
   const { t, toggleLang, theme, toggleTheme } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -39,11 +40,23 @@ export default function LoginPage({ onEnterGuest }) {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Season 5 GDG 4-color decorative corners */}
-      <div className="fixed top-0 left-0 w-36 h-36 bg-[#EA4335] opacity-90 -translate-x-14 -translate-y-14 rotate-12 border-2 border-[#231f2e] pointer-events-none" />
-      <div className="fixed top-0 right-0 w-32 h-32 bg-[#FBBC04] opacity-90 translate-x-12 -translate-y-10 -rotate-12 border-2 border-[#231f2e] pointer-events-none" />
-      <div className="fixed bottom-0 left-0 w-36 h-36 bg-[#34A853] opacity-90 -translate-x-12 translate-y-14 -rotate-6 border-2 border-[#231f2e] pointer-events-none" />
-      <div className="fixed bottom-0 right-0 w-40 h-40 bg-[#4285F4] opacity-90 translate-x-14 translate-y-14 rotate-12 border-2 border-[#231f2e] pointer-events-none" />
+      {/* Static Season 5 GDG & 17-Track Development Background */}
+      <div aria-hidden="true" className="fixed inset-0 pointer-events-none">
+        <div className="fixed top-0 left-0 w-40 h-40 bg-[#EA4335] opacity-90 -translate-x-14 -translate-y-14 rotate-12 border-2 border-[#231f2e]" />
+        <div className="fixed top-0 right-0 w-36 h-36 bg-[#FBBC04] opacity-90 translate-x-12 -translate-y-10 -rotate-12 border-2 border-[#231f2e]" />
+        <div className="fixed bottom-0 left-0 w-40 h-40 bg-[#34A853] opacity-90 -translate-x-12 translate-y-14 -rotate-6 border-2 border-[#231f2e]" />
+        <div className="fixed bottom-0 right-0 w-44 h-44 bg-[#4285F4] opacity-90 translate-x-14 translate-y-14 rotate-12 border-2 border-[#231f2e]" />
+
+        <img
+          src={`${import.meta.env.BASE_URL}media/GDG Logo.jpg`}
+          alt=""
+          className="hidden md:block fixed top-14 start-12 w-20 h-20 rounded-full object-cover border-2 border-[#231f2e] opacity-25"
+        />
+        <span className="hidden md:block fixed top-[28%] start-10 font-display text-2xl text-[#4285F4]/25">&lt;/&gt; AI · Web · Flutter</span>
+        <span className="hidden md:block fixed bottom-[22%] start-10 font-display text-xl text-[#34A853]/25">&#123; Cyber · Robotics · CS50 &#125;</span>
+        <span className="hidden md:block fixed top-[24%] end-10 font-display text-xl text-[#EA4335]/25">UI-UX · Branding · HR</span>
+        <span className="hidden md:block fixed bottom-[18%] end-12 font-display text-2xl text-[#FBBC04]/30">GDG Zagazig · S5</span>
+      </div>
 
       {/* Top-end corner Settings button (auto-flips LTR/RTL) */}
       <div className="fixed top-4 end-4 z-30">
@@ -96,29 +109,51 @@ export default function LoginPage({ onEnterGuest }) {
         <h1 className="font-display text-3xl mb-1">{t('loginTitle')}</h1>
         <p className="text-sm text-[var(--mute)] mb-5">{t('loginSub')}</p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-extrabold mb-1">{t('usernameOrEmail')}</label>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="relative">
             <input
+              id="login-user"
               type="text"
               required
               dir="ltr"
+              placeholder=" "
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="abdo@gdg-zagazig.app"
-              className="w-full border-2 border-[var(--ink)] rounded-xl px-3.5 py-2.5 bg-[var(--paper-sm)] font-semibold focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
+              className="peer w-full border-2 border-[var(--ink)] rounded-xl px-3.5 pt-4 pb-2 bg-[var(--paper-sm)] font-semibold focus:outline-none"
             />
+            <label
+              htmlFor="login-user"
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 px-1.5 text-sm font-extrabold text-[var(--mute)] bg-transparent peer-focus:bg-[var(--paper-sm)] dark:peer-focus:bg-[#161321] peer-[:not(:placeholder-shown)]:bg-[var(--paper-sm)] dark:peer-[:not(:placeholder-shown)]:bg-[#161321] transition-all duration-150 peer-focus:top-0 peer-focus:text-xs peer-focus:text-[#4285F4] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs"
+            >
+              {t('usernameOrEmail')}
+            </label>
           </div>
-          <div>
-            <label className="block text-sm font-extrabold mb-1">{t('password')}</label>
+
+          <div className="relative">
             <input
-              type="password"
+              id="login-pass"
+              type={showPassword ? 'text' : 'password'}
               required
               dir="ltr"
+              placeholder=" "
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border-2 border-[var(--ink)] rounded-xl px-3.5 py-2.5 bg-[var(--paper-sm)] font-semibold focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
+              className="peer w-full border-2 border-[var(--ink)] rounded-xl px-3.5 pt-4 pb-2 pe-11 bg-[var(--paper-sm)] font-semibold focus:outline-none"
             />
+            <label
+              htmlFor="login-pass"
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 px-1.5 text-sm font-extrabold text-[var(--mute)] bg-transparent peer-focus:bg-[var(--paper-sm)] dark:peer-focus:bg-[#161321] peer-[:not(:placeholder-shown)]:bg-[var(--paper-sm)] dark:peer-[:not(:placeholder-shown)]:bg-[#161321] transition-all duration-150 peer-focus:top-0 peer-focus:text-xs peer-focus:text-[#4285F4] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs"
+            >
+              {t('password')}
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 end-2.5 flex items-center text-[var(--mute)] hover:text-[var(--ink)]"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
 
           {error && (

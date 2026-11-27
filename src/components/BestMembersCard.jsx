@@ -17,7 +17,7 @@ export default function BestMembersCard({
   const toggleMember = (id) => {
     setSelected((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= 2) return prev;
+      if (prev.length >= 5) return prev;
       return [...prev, id];
     });
   };

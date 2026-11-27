@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { TRACKS } from './config/tracks';
+import { IS_LIVE } from './config/firebase';
 import {
   fetchPortalData,
   createTask,
@@ -16,6 +17,7 @@ import {
   createSupportTicket,
   resolveSupportTicket,
   addSessionFeedback,
+  updateOwnCredentials,
 } from './services/api';
 import LoginPage from './pages/LoginPage';
 import GuestPage from './pages/GuestPage';
@@ -32,8 +34,14 @@ function PortalShell() {
   const { t } = useLanguage();
   const [guestMode, setGuestMode] = useState(false);
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState('workspace'); // 'workspace' | 'sessions'
+  const [tab, setTab] = useState('sessions'); // 'sessions' | 'workspace'
   const [selectedTrackId, setSelectedTrackId] = useState('ai');
+  const [toastMsg, setToastMsg] = useState('');
+
+  const notify = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 2400);
+  };
 
   const refresh = useCallback(async () => {
     if (!user) return;
@@ -76,26 +84,42 @@ function PortalShell() {
     allowedTracks.find((tr) => tr.id === selectedTrackId) || allowedTracks[0] || TRACKS[0];
 
   const actions = {
-    createTask: async (p) => { await createTask(user, p); await refresh(); },
-    deleteTask: async (id) => { await deleteTask(user, id); await refresh(); },
-    setProgress: async (p) => { await setTaskProgress(user, p); await refresh(); },
-    addAnnouncement: async (p) => { await addAnnouncement(user, p); await refresh(); },
-    addSession: async (p) => { await addSession(user, p); await refresh(); },
-    addFeedback: async (p) => { await addFeedback(user, p); await refresh(); },
-    saveBestMembers: async (tid, p) => { await saveBestMembers(user, tid, p); await refresh(); },
-    createUser: async (p) => { const r = await provisionUser(user, p); await refresh(); return r; },
-    toggleUserActive: async (id, active) => { await toggleUserActive(user, id, active); await refresh(); },
-    createTicket: async (p) => { await createSupportTicket(user, p); await refresh(); },
-    resolveTicket: async (id, reply) => { await resolveSupportTicket(user, id, reply); await refresh(); },
-    rateSession: async (p) => { await addSessionFeedback(user, p); await refresh(); },
+    createTask: async (p) => { await createTask(user, p); await refresh(); notify('Task saved'); },
+    deleteTask: async (id) => { await deleteTask(user, id); await refresh(); notify('Task deleted'); },
+    setProgress: async (p) => { await setTaskProgress(user, p); await refresh(); notify('Progress updated'); },
+    addAnnouncement: async (p) => { await addAnnouncement(user, p); await refresh(); notify('Announcement posted'); },
+    addSession: async (p) => { await addSession(user, p); await refresh(); notify('Session scheduled'); },
+    addFeedback: async (p) => { await addFeedback(user, p); await refresh(); notify('Feedback saved'); },
+    saveBestMembers: async (tid, p) => { await saveBestMembers(user, tid, p); await refresh(); notify('Best Members updated'); },
+    createUser: async (p) => { const r = await provisionUser(user, p); await refresh(); notify('User provisioned'); return r; },
+    toggleUserActive: async (id, active) => { await toggleUserActive(user, id, active); await refresh(); notify('Account status updated'); },
+    createTicket: async (p) => { await createSupportTicket(user, p); await refresh(); notify('Ticket sent to High Board & HR'); },
+    resolveTicket: async (id, reply) => { await resolveSupportTicket(user, id, reply); await refresh(); notify('Ticket marked Done'); },
+    rateSession: async (p) => { await addSessionFeedback(user, p); await refresh(); notify('Evaluation submitted'); },
   };
 
   return (
     <div className="min-h-screen p-4 sm:p-6 max-w-7xl mx-auto pb-24">
-      <Navbar />
+      <Navbar
+        onUpdateCredentials={async (creds) => {
+          await updateOwnCredentials(user, creds);
+          await refresh();
+          notify('Credentials updated');
+        }}
+      />
 
-      {/* Top Navigation Tabs */}
+      {/* Top Navigation Tabs: Sessions first, then Track/Overview */}
       <div className="flex flex-wrap gap-2.5 mb-6">
+        <button
+          type="button"
+          onClick={() => setTab('sessions')}
+          className={`paper-btn px-4 py-2 text-sm ${
+            tab === 'sessions' ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper-sm)]'
+          }`}
+        >
+          {t('sessionsTab')}
+        </button>
+
         <button
           type="button"
           onClick={() => setTab('workspace')}
@@ -123,16 +147,6 @@ function PortalShell() {
               {tr.name}
             </button>
           ))}
-
-        <button
-          type="button"
-          onClick={() => setTab('sessions')}
-          className={`paper-btn px-4 py-2 text-sm ${
-            tab === 'sessions' ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper-sm)]'
-          }`}
-        >
-          {t('sessionsTab')}
-        </button>
       </div>
 
       {tab === 'sessions' ? (
@@ -166,6 +180,15 @@ function PortalShell() {
         onCreateTicket={actions.createTicket}
         onResolveTicket={actions.resolveTicket}
       />
+
+      {toastMsg && (
+        <div
+          role="status"
+          className="paper-card-sm fixed bottom-5 start-5 z-50 bg-[#34A853] text-white px-4 py-2 text-xs font-extrabold"
+        >
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 }

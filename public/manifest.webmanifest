@@ -1,0 +1,15 @@
+{
+  "name": "GDG On Campus Zagazig Hub (S5)",
+  "short_name": "GDGoC Zagazig",
+  "start_url": "/GDGoC-Zagazig-Hub/",
+  "display": "standalone",
+  "background_color": "#f3ede2",
+  "theme_color": "#4285F4",
+  "icons": [
+    {
+      "src": "media/GDG On Campus Zagazig.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

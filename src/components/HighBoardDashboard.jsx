@@ -18,10 +18,38 @@ export default function HighBoardDashboard({
   const { t } = useLanguage();
   const [showAddUser, setShowAddUser] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
-  const [emailForm, setEmailForm] = useState({ to: '', subject: '', body: '' });
+  const [emailForm, setEmailForm] = useState({
+    template: 'warning',
+    to: '',
+    memberName: '',
+    trackName: 'AI',
+    position: 'member',
+    reason: '',
+    subject: '',
+    body: '',
+  });
   const [emailStatus, setEmailStatus] = useState('');
 
   const members = data.users.filter((u) => u.role === 'member');
+  const activeLeads = data.users.filter((u) => u.active && u.role === 'lead').length;
+  const activeCoLeads = data.users.filter((u) => u.active && u.role === 'co_lead').length;
+  const activeCore = data.users.filter((u) => u.active && u.role === 'core_team').length;
+  const activeMembers = data.users.filter((u) => u.active && u.role === 'member').length;
+
+  const isChapterOrHrLead =
+    user.title === 'Chapter Lead' ||
+    (user.title || '').toLowerCase().includes('hr') ||
+    user.id === 'u_chapter_lead';
+
+  const nowDate = new Date().toISOString().slice(0, 10);
+  const nowTime = new Date().toTimeString().slice(0, 5);
+  const liveSessions = (data.sessions || []).filter((s) => {
+    if (s.date !== nowDate) return false;
+    const start = s.startTime || s.time || '00:00';
+    const end = s.endTime || '23:59';
+    return nowTime >= start && nowTime <= end;
+  });
+
   const doneCount = data.progress.filter((p) => p.status === 'Done').length;
   const totalProgress = data.progress.length || 1;
   const completionPct = Math.round((doneCount / totalProgress) * 100);
@@ -38,10 +66,25 @@ export default function HighBoardDashboard({
   const handleSendEmail = async (e) => {
     e.preventDefault();
     setEmailStatus('');
+    let subject = emailForm.subject;
+    let body = emailForm.body;
+    const name = emailForm.memberName || emailForm.to;
+
+    if (emailForm.template === 'warning') {
+      subject = `Warning Notice · ${emailForm.trackName} — GDG On Campus Zagazig`;
+      body = `Hello ${name},\n\nThis is an official warning from the ${emailForm.trackName} team at GDG On Campus Zagazig.\nReason: ${emailForm.reason}\n\nPlease reach out to your Track Lead or HR if you have any questions.\n\nBest regards,\nGDG On Campus Zagazig High Board`;
+    } else if (emailForm.template === 'firing') {
+      subject = `Membership Termination Notice · ${emailForm.trackName} — GDG On Campus Zagazig`;
+      body = `Hello ${name},\n\nWe regret to inform you that your membership in ${emailForm.trackName} at GDG On Campus Zagazig has been terminated.\nReason: ${emailForm.reason}\n\nThank you for your time with us.\n\nBest regards,\nGDG On Campus Zagazig High Board`;
+    } else if (emailForm.template === 'new_position') {
+      subject = `Welcome / New Position (${emailForm.position}) — GDG On Campus Zagazig`;
+      body = `Hello ${name},\n\nCongratulations! Your position on GDG On Campus Zagazig Hub has been set to: ${emailForm.position} (${emailForm.trackName}).\nPortal: https://abdoemara175.github.io/GDGoC-Zagazig-Hub/\nEmail: ${emailForm.to}\n\nBest regards,\nGDG On Campus Zagazig High Board`;
+    }
+
     try {
-      await sendEmailViaAppsScript(emailForm);
+      await sendEmailViaAppsScript({ to: emailForm.to, subject, body });
       setEmailStatus('Sent via hrgdsczag@gmail.com!');
-      setEmailForm({ to: '', subject: '', body: '' });
+      setEmailForm((prev) => ({ ...prev, reason: '', subject: '', body: '' }));
     } catch {
       setEmailStatus('Configure VITE_APPS_SCRIPT_URL to send live emails via hrgdsczag@gmail.com.');
     }
@@ -76,6 +119,55 @@ export default function HighBoardDashboard({
         </div>
       </div>
 
+      {/* Chapter Lead & HR Lead Exclusive Live Counts + Live Sessions */}
+      {isChapterOrHrLead && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="paper-card-sm p-3.5 border-s-4 border-s-[#4285F4]">
+              <div className="text-xs font-extrabold text-[var(--mute)]">Active Leads</div>
+              <div className="font-display text-2xl">{activeLeads}</div>
+            </div>
+            <div className="paper-card-sm p-3.5 border-s-4 border-s-[#34A853]">
+              <div className="text-xs font-extrabold text-[var(--mute)]">Active Co-Leads</div>
+              <div className="font-display text-2xl">{activeCoLeads}</div>
+            </div>
+            <div className="paper-card-sm p-3.5 border-s-4 border-s-[#FBBC04]">
+              <div className="text-xs font-extrabold text-[var(--mute)]">Active Core Team</div>
+              <div className="font-display text-2xl">{activeCore}</div>
+            </div>
+            <div className="paper-card-sm p-3.5 border-s-4 border-s-[#EA4335]">
+              <div className="text-xs font-extrabold text-[var(--mute)]">Active Members</div>
+              <div className="font-display text-2xl">{activeMembers}</div>
+            </div>
+          </div>
+
+          <div className="paper-card p-4 border-s-8 border-s-[#EA4335]">
+            <div className="font-display text-base mb-1 flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#EA4335] animate-pulse" />
+              Live Sessions Now ({liveSessions.length})
+            </div>
+            {liveSessions.length === 0 ? (
+              <p className="text-xs font-bold text-[var(--mute)]">No sessions running right now.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2 mt-2">
+                {liveSessions.map((s) => (
+                  <a
+                    key={s.id}
+                    href={s.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="paper-card-sm px-3 py-1.5 text-xs font-extrabold flex items-center gap-2"
+                  >
+                    <span>{s.title}</span>
+                    <span className="text-[var(--mute)]">({s.startTime || s.time} - {s.endTime || '—'})</span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* High Board Controls */}
       <div className="flex flex-wrap gap-2.5">
         <button
@@ -107,31 +199,86 @@ export default function HighBoardDashboard({
       {showEmailModal && (
         <form onSubmit={handleSendEmail} className="paper-card p-5 space-y-3">
           <h3 className="font-display text-lg">{t('sendEmail')}</h3>
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-3 gap-3">
+            <select
+              value={emailForm.template}
+              onChange={(e) => setEmailForm({ ...emailForm, template: e.target.value })}
+              className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
+            >
+              <option value="warning">Warning Template</option>
+              <option value="firing">Firing Template</option>
+              <option value="new_position">New Member / Position</option>
+              <option value="custom">Custom Email</option>
+            </select>
             <input
               required
               type="email"
               dir="ltr"
               placeholder="recipient@gmail.com"
               value={emailForm.to}
-              onChange={(e) => setEmailForm({ ...emailForm, to: e.target.value })}
+              onChange={(e) => {
+                const found = data.users.find((u) => u.email.toLowerCase() === e.target.value.trim().toLowerCase());
+                setEmailForm({
+                  ...emailForm,
+                  to: e.target.value,
+                  memberName: found?.name || emailForm.memberName,
+                });
+              }}
               className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
             />
-            <input
-              required
-              placeholder="Subject"
-              value={emailForm.subject}
-              onChange={(e) => setEmailForm({ ...emailForm, subject: e.target.value })}
-              className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
-            />
+            <select
+              value={emailForm.trackName}
+              onChange={(e) => setEmailForm({ ...emailForm, trackName: e.target.value })}
+              className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
+            >
+              {TRACKS.map((tr) => (
+                <option key={tr.id} value={tr.name}>{tr.name}</option>
+              ))}
+            </select>
           </div>
-          <textarea
-            required
-            placeholder="Message body..."
-            value={emailForm.body}
-            onChange={(e) => setEmailForm({ ...emailForm, body: e.target.value })}
-            className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold min-h-[80px]"
-          />
+
+          {emailForm.template === 'new_position' && (
+            <select
+              value={emailForm.position}
+              onChange={(e) => setEmailForm({ ...emailForm, position: e.target.value })}
+              className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
+            >
+              <option value="Lead">Lead</option>
+              <option value="Co-Lead">Co-Lead</option>
+              <option value="Core Team">Core Team</option>
+              <option value="Member">Member</option>
+            </select>
+          )}
+
+          {(emailForm.template === 'warning' || emailForm.template === 'firing') && (
+            <textarea
+              required
+              placeholder="Reason (e.g. repeated absence, missed deadlines)..."
+              value={emailForm.reason}
+              onChange={(e) => setEmailForm({ ...emailForm, reason: e.target.value })}
+              className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold min-h-[70px]"
+            />
+          )}
+
+          {emailForm.template === 'custom' && (
+            <>
+              <input
+                required
+                placeholder="Subject"
+                value={emailForm.subject}
+                onChange={(e) => setEmailForm({ ...emailForm, subject: e.target.value })}
+                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
+              />
+              <textarea
+                required
+                placeholder="Message body..."
+                value={emailForm.body}
+                onChange={(e) => setEmailForm({ ...emailForm, body: e.target.value })}
+                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold min-h-[80px]"
+              />
+            </>
+          )}
+
           {emailStatus && <p className="text-xs font-extrabold text-[#4285F4]">{emailStatus}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowEmailModal(false)} className="paper-btn bg-white px-3 py-1.5 text-xs">
@@ -153,7 +300,7 @@ export default function HighBoardDashboard({
       {/* All 17 Tracks & Committees Switcher */}
       <section className="paper-card p-4">
         <h2 className="font-display text-lg mb-3">{t('allTracks')}</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-1">
           {TRACKS.map((tr) => {
             const active = tr.id === activeTrack.id;
             return (
@@ -161,7 +308,7 @@ export default function HighBoardDashboard({
                 key={tr.id}
                 type="button"
                 onClick={() => onSelectTrack(tr.id)}
-                className={`paper-btn px-3 py-1.5 text-xs flex items-center gap-2 ${
+                className={`paper-btn shrink-0 px-3 py-1.5 text-xs flex items-center gap-2 ${
                   active ? 'text-white' : 'bg-white'
                 }`}
                 style={active ? { backgroundColor: tr.color } : undefined}
@@ -184,6 +331,34 @@ export default function HighBoardDashboard({
         data={data}
         actions={actions}
       />
+
+      {isChapterOrHrLead && (data.auditLogs || []).length > 0 && (
+        <section className="paper-card p-5 space-y-3">
+          <h3 className="font-display text-lg">End-of-Day Credential Audit Log</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-start">
+              <thead>
+                <tr className="border-b-2 border-[var(--ink)]/20">
+                  <th className="py-1.5 px-2 text-start">User</th>
+                  <th className="py-1.5 px-2 text-start">Role</th>
+                  <th className="py-1.5 px-2 text-start">Changed</th>
+                  <th className="py-1.5 px-2 text-start">Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.auditLogs.map((log) => (
+                  <tr key={log.id} className="border-b border-[var(--ink)]/10">
+                    <td className="py-1.5 px-2 font-bold">{log.userName}</td>
+                    <td className="py-1.5 px-2">{log.role}</td>
+                    <td className="py-1.5 px-2 font-extrabold text-[#4285F4]">{log.changes}</td>
+                    <td className="py-1.5 px-2 text-[var(--mute)]">{log.timestamp}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {showAddUser && (
         <AdminUsersModal

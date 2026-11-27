@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Settings, Globe, Sun, Moon, LogOut } from 'lucide-react';
+import { Settings, Globe, Sun, Moon, LogOut, KeyRound, Bell, Download } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -11,11 +11,44 @@ const ROLE_COLORS = {
   member: '#EA4335',
 };
 
-export default function Navbar() {
+export default function Navbar({ onUpdateCredentials }) {
   const { user, signOut } = useAuth();
   const { t, toggleLang, theme, toggleTheme } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [credOpen, setCredOpen] = useState(false);
+  const [newUsername, setNewUsername] = useState(user.username || '');
+  const [newPassword, setNewPassword] = useState('');
+  const [credMsg, setCredMsg] = useState('');
+  const [notifState, setNotifState] = useState(() =>
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+  );
+  const [installPrompt, setInstallPrompt] = useState(null);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    const onPrompt = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      setInstallPrompt(null);
+    } else {
+      alert('Use your browser menu -> "Install App" or "Add to Home Screen" to install GDGoC Zagazig Hub.');
+    }
+  };
+
+  const handleEnableNotifications = async () => {
+    if (typeof Notification === 'undefined') return;
+    const perm = await Notification.requestPermission();
+    setNotifState(perm);
+  };
 
   useEffect(() => {
     const onDocClick = (e) => {
@@ -91,6 +124,70 @@ export default function Navbar() {
                   {theme === 'light' ? t('themeDark') : t('themeLight')}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--ink)] bg-[var(--paper)] text-xs font-extrabold hover:opacity-90"
+              >
+                <span className="flex items-center gap-2">
+                  <Download className="w-4 h-4 text-[#4285F4]" /> Install App (PWA)
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleEnableNotifications}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--ink)] bg-[var(--paper)] text-xs font-extrabold hover:opacity-90"
+              >
+                <span className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-[#EA4335]" /> Notifications
+                </span>
+                <span className="text-[11px] uppercase">{notifState}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCredOpen((v) => !v)}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--ink)] bg-[var(--paper)] text-xs font-extrabold hover:opacity-90"
+              >
+                <span className="flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-[#34A853]" /> Update Username / Password
+                </span>
+              </button>
+
+              {credOpen && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!onUpdateCredentials) return;
+                    await onUpdateCredentials({ newUsername, newPassword });
+                    setNewPassword('');
+                    setCredMsg('Updated & logged!');
+                  }}
+                  className="p-2.5 rounded-xl border border-[var(--ink)] bg-[var(--paper)] space-y-2"
+                >
+                  <input
+                    dir="ltr"
+                    placeholder="New username"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    className="w-full border border-[var(--ink)] rounded-lg px-2 py-1 text-xs"
+                  />
+                  <input
+                    type="password"
+                    dir="ltr"
+                    placeholder="New password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full border border-[var(--ink)] rounded-lg px-2 py-1 text-xs"
+                  />
+                  {credMsg && <p className="text-[11px] font-bold text-[#34A853]">{credMsg}</p>}
+                  <button type="submit" className="paper-btn w-full bg-[#34A853] text-white py-1 text-xs">
+                    {t('save')}
+                  </button>
+                </form>
+              )}
 
               <div className="pt-2 border-t border-dashed border-[var(--ink)]/30">
                 <button

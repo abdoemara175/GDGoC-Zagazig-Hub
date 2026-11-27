@@ -1,0 +1,14 @@
+GDG On Campus Zagazig (Season 5) — Test & Login Accounts
+=========================================================
+
+Chapter Lead Account:
+- Email / Username : abdoemara.175@gmail.com  (or: abdo)
+- Password         : abdelrhman1965
+- Role             : high_board (Chapter Lead)
+
+Role Test Accounts (Password for all: test):
+- test1 | Password: test | Role: high_board (Full Chapter Oversight)
+- test2 | Password: test | Role: lead       (AI Track Lead)
+- test3 | Password: test | Role: co_lead    (AI Track Co-Lead)
+- test4 | Password: test | Role: core_team  (AI Core Team)
+- test5 | Password: test | Role: member     (AI Member / Student)
