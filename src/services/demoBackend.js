@@ -10,15 +10,13 @@ const iso = (daysOffset) => {
 
 /**
  * Generates default password per Chapter Lead rule:
- * FirstName + last 2 digits of Phone + last 2 digits of National ID.
+ * FirstName (lowercase) + scrambled last 4 digits of Phone.
  */
-export function generateDefaultPassword(fullName, phone, nationalId) {
+export function generateDefaultPassword(fullName, phone) {
   const firstName = (String(fullName || 'user').trim().split(/\s+/)[0] || 'user').toLowerCase();
   const phoneDigits = String(phone || '').replace(/\D/g, '');
-  const nidDigits = String(nationalId || '').replace(/\D/g, '');
-  const p2 = phoneDigits.slice(-2).padStart(2, '0');
-  const n2 = nidDigits.slice(-2).padStart(2, '0');
-  return `${firstName}${p2[1]}${n2[0]}${p2[0]}${n2[1]}`;
+  const p4 = phoneDigits.slice(-4).padStart(4, '0');
+  return `${firstName}${p4[3]}${p4[1]}${p4[0]}${p4[2]}`;
 }
 
 export function createSeedDb() {
@@ -30,7 +28,7 @@ export function createSeedDb() {
         name: 'Abdelrhman Emara',
         username: 'abdo',
         email: 'abdoemara.175@gmail.com',
-        password: generateDefaultPassword('Abdelrhman Emara', '1022382461', '30411061301695'),
+        password: generateDefaultPassword('Abdelrhman Emara', '1022382461'),
         role: 'high_board',
         title: 'Chapter Lead',
         trackIds: allTrackIds,
@@ -545,7 +543,7 @@ export class DemoBackend {
     const admin = this._requireUser(db, uid);
     if (admin.role !== 'high_board') throw new Error('FORBIDDEN');
     const password =
-      payload.password || generateDefaultPassword(payload.name, payload.phone, payload.nationalId);
+      payload.password || generateDefaultPassword(payload.name, payload.phone);
     const username =
       payload.username || payload.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]/g, '');
     const newUser = {

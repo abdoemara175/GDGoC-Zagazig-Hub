@@ -23,11 +23,10 @@ function hmacHex_(value) {
   return sig.map((b) => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
 }
 
-function generateDefaultPassword_(name, phone, nationalId) {
+function generateDefaultPassword_(name, phone) {
   const firstName = (String(name || 'user').trim().split(/\s+/)[0] || 'user').toLowerCase();
-  const p2 = String(phone || '').replace(/\D/g, '').slice(-2).padStart(2, '0');
-  const n2 = String(nationalId || '').replace(/\D/g, '').slice(-2).padStart(2, '0');
-  return firstName + p2[1] + n2[0] + p2[0] + n2[1];
+  const p4 = String(phone || '').replace(/\D/g, '').slice(-4).padStart(4, '0');
+  return firstName + p4[3] + p4[1] + p4[0] + p4[2];
 }
 
 function ensureSheet_() {
@@ -39,7 +38,6 @@ function ensureSheet_() {
       'Encrypted ID',
       'Encrypted Password',
       'Name',
-      'Encrypted National ID',
       'Encrypted Phone',
       'Email',
       'Role',
@@ -59,18 +57,16 @@ function doPost(e) {
       const sheet = ensureSheet_();
       const rawPassword =
         payload.password ||
-        generateDefaultPassword_(payload.name, payload.phone, payload.nationalId);
+        generateDefaultPassword_(payload.name, payload.phone);
 
-      const encId = 'GDG-' + hmacHex_(payload.email + ':' + payload.nationalId).slice(0, 12).toUpperCase();
+      const encId = 'GDG-' + hmacHex_(payload.email + ':' + (payload.phone || '')).slice(0, 12).toUpperCase();
       const encPass = hmacHex_(rawPassword);
-      const encNid = payload.nationalId ? hmacHex_(payload.nationalId) : '';
       const encPhone = payload.phone ? hmacHex_(payload.phone) : '';
 
       sheet.appendRow([
         encId,
         encPass,
         payload.name || '',
-        encNid,
         encPhone,
         payload.email || '',
         payload.role || 'member',

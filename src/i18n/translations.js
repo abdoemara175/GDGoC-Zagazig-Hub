@@ -110,9 +110,8 @@ export const translations = {
     track: 'Track / Committee',
     name: 'Full Name',
     phone: 'Phone',
-    nationalId: 'National ID',
     email: 'Email',
-    autoPasswordNote: 'Default password rule: FirstName + last 2 digits of Phone + last 2 digits of National ID',
+    autoPasswordNote: 'Default password rule: FirstName (lowercase) + scrambled last 4 digits of Phone',
   },
   ar: {
     brandTitle: 'GDG On Campus Zagazig',
@@ -225,8 +224,7 @@ export const translations = {
     track: 'التراك / اللجنة',
     name: 'الاسم الكامل',
     phone: 'رقم الهاتف',
-    nationalId: 'الرقم القومي',
     email: 'البريد الإلكتروني',
-    autoPasswordNote: 'قاعدة كلمة المرور: الاسم الأول + آخر رقمين من الهاتف + آخر رقمين من الرقم القومي',
+    autoPasswordNote: 'قاعدة كلمة المرور: الاسم الأول (حروف صغيرة) + آخر ٤ أرقام من الهاتف بترتيب مبعثر',
   },
 };

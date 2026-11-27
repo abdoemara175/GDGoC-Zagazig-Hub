@@ -269,7 +269,7 @@ export async function provisionUser(adminUser, payload) {
   if (!IS_LIVE) return demoBackend.createUser(adminUser.id, payload);
   const secAuth = getSecondaryAuth();
   const password =
-    payload.password || generateDefaultPassword(payload.name, payload.phone, payload.nationalId);
+    payload.password || generateDefaultPassword(payload.name, payload.phone);
   const cred = await createUserWithEmailAndPassword(secAuth, payload.email, password);
   const username =
     payload.username || payload.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]/g, '');
@@ -295,7 +295,6 @@ export async function provisionUser(adminUser, payload) {
         action: 'syncMember',
         name: payload.name,
         phone: payload.phone || '',
-        nationalId: payload.nationalId || '',
         email: payload.email,
         role: payload.role,
         track: (payload.trackIds || []).join(','),

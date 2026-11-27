@@ -10,7 +10,6 @@ export default function AdminUsersModal({ onClose, onCreateUser }) {
     name: '',
     email: '',
     phone: '',
-    nationalId: '',
     role: 'member',
     trackIds: ['ai'],
     title: '',
@@ -18,7 +17,7 @@ export default function AdminUsersModal({ onClose, onCreateUser }) {
   const [createdInfo, setCreatedInfo] = useState(null);
   const [err, setErr] = useState('');
 
-  const previewPassword = generateDefaultPassword(form.name, form.phone, form.nationalId);
+  const previewPassword = generateDefaultPassword(form.name, form.phone);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -77,31 +76,19 @@ export default function AdminUsersModal({ onClose, onCreateUser }) {
               />
             </div>
           </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-extrabold mb-1">{t('nationalId')}</label>
-              <input
-                required
-                dir="ltr"
-                value={form.nationalId}
-                onChange={(e) => setForm({ ...form, nationalId: e.target.value })}
-                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-semibold"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-extrabold mb-1">{t('role')}</label>
-              <select
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
-              >
-                <option value="member">Member (Student)</option>
-                <option value="core_team">Core Team</option>
-                <option value="co_lead">Co-Lead</option>
-                <option value="lead">Lead</option>
-                <option value="high_board">High Board</option>
-              </select>
-            </div>
+          <div>
+            <label className="block text-xs font-extrabold mb-1">{t('role')}</label>
+            <select
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value })}
+              className="w-full border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
+            >
+              <option value="member">Member (Student)</option>
+              <option value="core_team">Core Team</option>
+              <option value="co_lead">Co-Lead</option>
+              <option value="lead">Lead</option>
+              <option value="high_board">High Board</option>
+            </select>
           </div>
 
           {form.role !== 'high_board' && (

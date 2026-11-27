@@ -8,8 +8,8 @@ describe('DemoBackend role & permission boundaries', () => {
     backend = new DemoBackend(null);
   });
 
-  it('generates lowercase password with interleaved 2 phone + 2 national ID digits', () => {
-    expect(generateDefaultPassword('Ahmed Samir', '01012345678', '30101011234567')).toBe('ahmed8677');
+  it('generates lowercase password with scrambled last 4 phone digits', () => {
+    expect(generateDefaultPassword('Ahmed Samir', '01012345678')).toBe('ahmed8657');
   });
 
   it('prevents core_team from reading feedback or bestMembers', () => {
