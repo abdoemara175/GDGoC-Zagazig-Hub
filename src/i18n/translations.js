@@ -111,7 +111,7 @@ export const translations = {
     name: 'Full Name',
     phone: 'Phone',
     email: 'Email',
-    autoPasswordNote: 'Default password rule: FirstName (lowercase) + scrambled last 4 digits of Phone',
+    autoPasswordNote: 'Default password rule: FirstName (lowercase) + mixed 3 digits of Phone',
   },
   ar: {
     brandTitle: 'GDG On Campus Zagazig',
@@ -225,6 +225,6 @@ export const translations = {
     name: 'الاسم الكامل',
     phone: 'رقم الهاتف',
     email: 'البريد الإلكتروني',
-    autoPasswordNote: 'قاعدة كلمة المرور: الاسم الأول (حروف صغيرة) + آخر ٤ أرقام من الهاتف بترتيب مبعثر',
+    autoPasswordNote: 'قاعدة كلمة المرور: الاسم الأول (حروف صغيرة) + ٣ أرقام مبعثرة من الهاتف',
   },
 };

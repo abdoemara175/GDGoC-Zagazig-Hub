@@ -10,13 +10,13 @@ const iso = (daysOffset) => {
 
 /**
  * Generates default password per Chapter Lead rule:
- * FirstName (lowercase) + scrambled last 4 digits of Phone.
+ * FirstName (lowercase) + mixed 3 digits from Phone.
  */
 export function generateDefaultPassword(fullName, phone) {
   const firstName = (String(fullName || 'user').trim().split(/\s+/)[0] || 'user').toLowerCase();
   const phoneDigits = String(phone || '').replace(/\D/g, '');
   const p4 = phoneDigits.slice(-4).padStart(4, '0');
-  return `${firstName}${p4[3]}${p4[1]}${p4[0]}${p4[2]}`;
+  return `${firstName}${p4[3]}${p4[0]}${p4[2]}`;
 }
 
 export function createSeedDb() {
@@ -28,7 +28,7 @@ export function createSeedDb() {
         name: 'Abdelrhman Emara',
         username: 'abdo',
         email: 'abdoemara.175@gmail.com',
-        password: generateDefaultPassword('Abdelrhman Emara', '1022382461'),
+        password: '123456',
         role: 'high_board',
         title: 'Chapter Lead',
         trackIds: allTrackIds,

@@ -26,7 +26,7 @@ function hmacHex_(value) {
 function generateDefaultPassword_(name, phone) {
   const firstName = (String(name || 'user').trim().split(/\s+/)[0] || 'user').toLowerCase();
   const p4 = String(phone || '').replace(/\D/g, '').slice(-4).padStart(4, '0');
-  return firstName + p4[3] + p4[1] + p4[0] + p4[2];
+  return firstName + p4[3] + p4[0] + p4[2];
 }
 
 function ensureSheet_() {
