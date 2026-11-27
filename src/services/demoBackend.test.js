@@ -59,4 +59,45 @@ describe('DemoBackend role & permission boundaries', () => {
     expect(backend.getAll('u_ai_lead').sessionFeedback).toEqual([]);
     expect(backend.getAll('u_chapter_lead').sessionFeedback.length).toBe(1);
   });
+
+  it('keeps test1..test5 credentials and Chapter Lead 123456 login active', () => {
+    expect(backend.login('abdoemara.175@gmail.com', '123456').role).toBe('high_board');
+    expect(backend.login('abdo', '123456').id).toBe('u_chapter_lead');
+    expect(backend.login('test1', 'test').role).toBe('high_board');
+    expect(backend.login('test2', 'test').role).toBe('lead');
+    expect(backend.login('test3', 'test').role).toBe('co_lead');
+    expect(backend.login('test4', 'test').role).toBe('core_team');
+    expect(backend.login('test5', 'test').role).toBe('member');
+    expect(() => backend.login('test5', 'wrong')).toThrow('INVALID_CREDENTIALS');
+  });
+
+  it('provisions new users without National ID using 3-digit phone password rule', () => {
+    const res = backend.createUser('u_chapter_lead', {
+      name: 'Mariam Ali',
+      email: 'mariam.test@gmail.com',
+      phone: '01284174848',
+      role: 'member',
+      trackIds: ['robotics'],
+    });
+    expect(res.generatedPassword).toBe('mariam844');
+    expect(backend.login('mariam.test@gmail.com', 'mariam844').trackIds).toEqual(['robotics']);
+  });
+
+  it('enforces task creation and progress submission boundaries', () => {
+    expect(() =>
+      backend.createTask('u_mem_ai_1', { trackId: 'ai', title: 'Unauthorized', deadline: '2026-12-01' })
+    ).toThrow('FORBIDDEN');
+
+    backend.setProgress('u_mem_ai_1', {
+      taskId: 't1',
+      trackId: 'ai',
+      status: 'submitted',
+      submissionLink: 'https://github.com/example/solution',
+    });
+
+    const data = backend.getAll('u_mem_ai_1');
+    const updated = data.progress.find((p) => p.taskId === 't1' && p.studentId === 'u_mem_ai_1');
+    expect(updated.status).toBe('submitted');
+    expect(updated.submissionLink).toBe('https://github.com/example/solution');
+  });
 });
