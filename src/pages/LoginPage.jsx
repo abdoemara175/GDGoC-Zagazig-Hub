@@ -64,11 +64,11 @@ export default function LoginPage({ onEnterGuest }) {
 
         {/* Paper-craft tech icon stickers (no watermark logo or track text) */}
         <div className="hidden md:flex fixed top-[18%] start-12 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center -rotate-12 opacity-65">
-          {/* Flutter geometric wing icon */}
-          <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none">
-            <path d="M14.3 2L4 12.3l3.2 3.2L20.7 2H14.3z" fill="#54C5F8" />
-            <path d="M14.3 11.4l-5.5 5.5 3.2 3.2 8.7-8.7h-6.4z" fill="#4285F4" />
-            <path d="M12 20.1l2.3 2.3h6.4l-5.5-5.5L12 20.1z" fill="#01579B" />
+          {/* Flutter geometric stroke icon */}
+          <svg viewBox="0 0 24 24" className="w-6 h-6 text-[#4285F4]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14.3 2L4 12.3l3.2 3.2L20.7 2h-6.4z" />
+            <path d="M14.3 11.4l-5.5 5.5 3.2 3.2 8.7-8.7h-6.4z" />
+            <path d="M12 20.1l2.3 2.3h6.4l-5.5-5.5" />
           </svg>
         </div>
 

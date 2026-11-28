@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 · Page Not Found — GDG On Campus Zagazig</title>
+    <style>
+      :root {
+        --bg: #f8f5ef;
+        --card: #ffffff;
+        --ink: #231f2e;
+        --mute: #6b7280;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17151f;
+          --card: #211e2b;
+          --ink: #f8f5ef;
+          --mute: #a1a1aa;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Segoe UI', Arial, sans-serif;
+        overflow: hidden;
+        position: relative;
+      }
+      .sticker {
+        position: fixed;
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: var(--card);
+        border: 2px solid var(--ink);
+        box-shadow: 3px 3px 0 var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0.65;
+        pointer-events: none;
+      }
+      .s1 { top: 14%; left: 8%; transform: rotate(-12deg); }
+      .s2 { bottom: 18%; left: 10%; transform: rotate(8deg); }
+      .s3 { top: 18%; right: 10%; transform: rotate(10deg); }
+      .s4 { bottom: 16%; right: 8%; transform: rotate(-8deg); }
+      .card {
+        position: relative;
+        z-index: 2;
+        max-width: 440px;
+        width: 100%;
+        background: var(--card);
+        border: 2.5px solid var(--ink);
+        border-radius: 24px;
+        box-shadow: 6px 6px 0 var(--ink);
+        padding: 32px 24px;
+        text-align: center;
+      }
+      .code {
+        font-size: 64px;
+        font-weight: 900;
+        line-height: 1;
+        margin: 0 0 8px;
+        color: #4285F4;
+      }
+      h1 { margin: 0 0 8px; font-size: 20px; }
+      p { margin: 0 0 22px; color: var(--mute); font-size: 14px; line-height: 1.5; }
+      .btn {
+        display: inline-block;
+        background: #4285F4;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 14px;
+        padding: 11px 22px;
+        border-radius: 12px;
+        border: 2px solid var(--ink);
+        box-shadow: 3px 3px 0 var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sticker s1">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4285F4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+    </div>
+    <div class="sticker s2">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#34A853" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+    </div>
+    <div class="sticker s3">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#EA4335" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <div class="sticker s4">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FBBC04" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    </div>
+
+    <main class="card">
+      <div class="code">404</div>
+      <h1>Page Not Found</h1>
+      <p>The page you are looking for does not exist or moved. Return to the GDG On Campus Zagazig (Season 5) Portal.</p>
+      <a class="btn" href="/GDGoC-Zagazig-Hub/">Back to Portal</a>
+    </main>
+  </body>
+</html>
