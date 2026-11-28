@@ -68,6 +68,7 @@ service cloud.firestore {
     //   - text: string (required, 1..3000 chars)
     //   - authorId: string (required, 1..128 chars, == auth.uid on create, immutable)
     //   - authorName: string (required, 1..100 chars)
+    //   - date: string (optional, YYYY-MM-DD)
     //   - createdAt: timestamp (required, immutable)
     //   - updatedAt: timestamp (optional)
     //
@@ -113,7 +114,7 @@ service cloud.firestore {
     //   - resolvedAt: timestamp (required when resolved, == request.time)
     //
     // Collection: sessionFeedback
-    // Document ID: {evalId} (typically {sessionId}_{uid})
+    // Document ID: {evalId} ({sessionId}_{uid})
     // Fields:
     //   - sessionId: string (required, 1..128 chars, immutable)
     //   - authorId: string (required, 1..128 chars, == auth.uid on create, immutable)
@@ -121,6 +122,16 @@ service cloud.firestore {
     //   - instructorRating: int (required, 1..5, immutable)
     //   - interactionRating: int (required, 1..5, immutable)
     //   - comment: string (required, 0..2000 chars, immutable)
+    //   - createdAt: timestamp (required, == request.time on create, immutable)
+    //
+    // Collection: auditLogs
+    // Document ID: {logId}
+    // Fields:
+    //   - actorId: string (required, 1..128 chars, == auth.uid on create, immutable)
+    //   - actorName: string (required, 1..100 chars, immutable)
+    //   - action: string (required, 1..100 chars, immutable)
+    //   - targetId: string (optional, 0..128 chars, immutable)
+    //   - details: string (optional, 0..2000 chars, immutable)
     //   - createdAt: timestamp (required, == request.time on create, immutable)
     //
     // ===============================================================
@@ -207,7 +218,7 @@ service cloud.firestore {
     function isValidUrl(url) {
       return url is string &&
         url.size() <= 500 &&
-        (url.matches('^https://.*') || url.matches('^http://.*'));
+        url.matches('^https?://.*');
     }
 
     function isValidEmail(email) {
@@ -301,7 +312,7 @@ service cloud.firestore {
     function isValidFeedback(data) {
       return hasOnlyAllowedFields([
           'trackId', 'taskId', 'studentId', 'text',
-          'authorId', 'authorName', 'createdAt', 'updatedAt'
+          'authorId', 'authorName', 'date', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
           'trackId', 'taskId', 'studentId', 'text',
@@ -313,6 +324,8 @@ service cloud.firestore {
         validString(data.text, 1, 3000) &&
         validString(data.authorId, 1, 128) &&
         validString(data.authorName, 1, 100) &&
+        (!('date' in data) ||
+          (data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
         data.createdAt is timestamp &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -405,6 +418,19 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidAuditLog(data) {
+      return hasOnlyAllowedFields([
+          'actorId', 'actorName', 'action', 'targetId', 'details', 'createdAt'
+        ]) &&
+        hasRequiredFields(['actorId', 'actorName', 'action', 'createdAt']) &&
+        validString(data.actorId, 1, 128) &&
+        validString(data.actorName, 1, 100) &&
+        validString(data.action, 1, 100) &&
+        isValidOptionalString('targetId', 0, 128) &&
+        isValidOptionalString('details', 0, 2000) &&
+        data.createdAt is timestamp;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -418,13 +444,18 @@ service cloud.firestore {
         (isActiveUser() && isOwner(uid)) ||
         (isLeadOrCoLead() && sharesTrack(resource.data.trackIds));
 
-      allow create: if isHighBoard() && isValidUser(request.resource.data);
+      allow create: if isHighBoard() &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.createdAt == request.time;
 
       allow update: if isValidUser(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt']) &&
         (
           (isHighBoard() &&
             (resource.data.get('title', '') != 'Chapter Lead' || request.auth.uid == uid)) ||
+          (isActiveUser() &&
+            isOwner(uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])) ||
           (isActiveUser() &&
             userRole() == 'lead' &&
             resource.data.role in ['core_team', 'member'] &&
@@ -496,12 +527,15 @@ service cloud.firestore {
           hasTrack(resource.data.trackId));
 
       allow create: if isValidProgress(request.resource.data) &&
+        request.resource.data.updatedAt == request.time &&
         (isHighBoard() ||
           (isMember() &&
+            progressId == request.resource.data.taskId + '_' + request.auth.uid &&
             request.resource.data.studentId == request.auth.uid &&
             hasTrack(request.resource.data.trackId)));
 
       allow update: if isValidProgress(request.resource.data) &&
+        request.resource.data.updatedAt == request.time &&
         areImmutableFieldsUnchanged(['taskId', 'trackId', 'studentId']) &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
@@ -523,6 +557,7 @@ service cloud.firestore {
 
       allow create: if isValidFeedback(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(request.resource.data.trackId)));
 
@@ -629,7 +664,21 @@ service cloud.firestore {
 
       allow create: if isActiveUser() &&
         isValidSessionFeedback(request.resource.data) &&
+        evalId == request.resource.data.sessionId + '_' + request.auth.uid &&
         request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Audit Logs: Immutable operational audit trail.
+    // Readable only by High Board; creatable by High Board or Lead/Co-Lead.
+    match /auditLogs/{logId} {
+      allow read: if isHighBoard();
+
+      allow create: if (isHighBoard() || isLeadOrCoLead()) &&
+        isValidAuditLog(request.resource.data) &&
+        request.resource.data.actorId == request.auth.uid &&
         request.resource.data.createdAt == request.time;
 
       allow update, delete: if false;

@@ -3,6 +3,7 @@ import { Plus, Trash2, Megaphone, MessageSquare, ClipboardList, ExternalLink } f
 import { useLanguage } from '../context/LanguageContext';
 import BestMembersCard from './BestMembersCard';
 import ApprovalPanel from './ApprovalPanel';
+import { safeHttpUrl } from '../utils/urlSafety';
 
 export default function TrackWorkspace({ user, track, data, actions }) {
   const { t } = useLanguage();
@@ -213,7 +214,7 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                       {(task.links || []).map((u) => (
                         <a
                           key={u}
-                          href={u}
+                          href={safeHttpUrl(u)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-[#4285F4] underline"
@@ -242,7 +243,7 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                                 <div className="flex items-center gap-2">
                                   {prog?.submissionLink && (
                                     <a
-                                      href={prog.submissionLink}
+                                      href={safeHttpUrl(prog.submissionLink)}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="text-[#4285F4] underline font-bold"

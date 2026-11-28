@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Video, Calendar, Clock, Plus, ExternalLink, Star, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACK_MAP } from '../config/tracks';
+import { safeHttpUrl } from '../utils/urlSafety';
 
 const ROLE_OPTIONS = [
   { id: 'lead', label: 'Lead' },
@@ -133,7 +134,7 @@ export default function SessionsTab({
 
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href={s.link}
+            href={safeHttpUrl(s.link)}
             target="_blank"
             rel="noopener noreferrer"
             className="paper-btn text-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5"

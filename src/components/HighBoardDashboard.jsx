@@ -7,6 +7,7 @@ import TrackWorkspace from './TrackWorkspace';
 import AdminUsersModal from './AdminUsersModal';
 import ApprovalPanel from './ApprovalPanel';
 import { sendEmailViaAppsScript } from '../services/api';
+import { safeHttpUrl } from '../utils/urlSafety';
 
 export default function HighBoardDashboard({
   user,
@@ -153,7 +154,7 @@ export default function HighBoardDashboard({
                 {liveSessions.map((s) => (
                   <a
                     key={s.id}
-                    href={s.link}
+                    href={safeHttpUrl(s.link)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="paper-card-sm px-3 py-1.5 text-xs font-extrabold flex items-center gap-2"

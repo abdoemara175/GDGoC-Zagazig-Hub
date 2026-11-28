@@ -49,11 +49,38 @@ function ensureSheet_() {
   return sheet;
 }
 
+function checkRateLimit_(key, maxPerMinute) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'rl_' + key;
+  const count = Number(cache.get(cacheKey) || '0');
+  if (count >= maxPerMinute) {
+    throw new Error('RATE_LIMIT_EXCEEDED');
+  }
+  cache.put(cacheKey, String(count + 1), 60);
+}
+
+function isValidEmail_(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+}
+
 function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents || '{}');
+    const props = PropertiesService.getScriptProperties();
+    const expectedSecret = props.getProperty('GDG_API_SECRET');
+    if (expectedSecret && payload.secret !== expectedSecret) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'UNAUTHORIZED' })).setMimeType(
+        ContentService.MimeType.JSON
+      );
+    }
+    checkRateLimit_(payload.action || 'post', 40);
 
     if (payload.action === 'syncMember') {
+      if (!isValidEmail_(payload.email)) {
+        return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'INVALID_EMAIL' })).setMimeType(
+          ContentService.MimeType.JSON
+        );
+      }
       const sheet = ensureSheet_();
       const rawPassword =
         payload.password ||
@@ -83,6 +110,11 @@ function doPost(e) {
     }
 
     if (payload.action === 'sendEmail') {
+      if (!isValidEmail_(payload.to)) {
+        return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'INVALID_EMAIL' })).setMimeType(
+          ContentService.MimeType.JSON
+        );
+      }
       const mailOpts = {
         to: payload.to,
         subject: payload.subject || 'GDG On Campus Zagazig',

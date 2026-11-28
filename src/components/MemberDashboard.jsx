@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ClipboardList, MessageSquare, Megaphone, ExternalLink, AlertTriangle, Upload, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { safeHttpUrl } from '../utils/urlSafety';
 
 const STATUSES = ['To do', 'In progress', 'Done'];
 const SAFE_EXT_RE = /\.(png|jpe?g|webp|pdf|zip|txt|md)$/i;
@@ -189,7 +190,7 @@ export default function MemberDashboard({ user, track, data, actions }) {
                       {(task.links || []).map((u) => (
                         <a
                           key={u}
-                          href={u}
+                          href={safeHttpUrl(u)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="paper-btn bg-[var(--paper)] text-[var(--ink)] px-2.5 py-1 text-xs inline-flex items-center gap-1"
