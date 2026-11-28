@@ -149,6 +149,19 @@ service cloud.firestore {
     //   - status: string (required, 'pending' on create -> 'approved' | 'rejected' on update)
     //   - createdAt: timestamp (required, == request.time on create, immutable)
     //
+    // Collection: events
+    // Document ID: {eventId}
+    // Fields:
+    //   - title: string (required, 1..150 chars)
+    //   - brief: string (required, 1..2000 chars)
+    //   - registrationMethod: string (required, 1..300 chars)
+    //   - registrationUrl: string (required, '' or valid http/https URL, <= 500 chars)
+    //   - imageUrl: string (required, '' or valid http/https URL <= 500 chars, or data:image/ base64 <= 200000 chars)
+    //   - active: bool (required)
+    //   - authorId: string (required, 1..128 chars, == auth.uid on create, immutable)
+    //   - authorName: string (required, 1..100 chars)
+    //   - createdAt: timestamp (required, == request.time on create, immutable)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -207,6 +220,13 @@ service cloud.firestore {
       return targetTrackIds is list &&
         userTracks() is list &&
         userTracks().hasAny(targetTrackIds);
+    }
+
+    function canManageEvents() {
+      return isHighBoard() ||
+        (isActiveUser() &&
+          userRole() == 'lead' &&
+          (hasTrack('hr') || hasTrack('branding')));
     }
 
     function hasRequiredFields(fields) {
@@ -463,6 +483,31 @@ service cloud.firestore {
         isValidOptionalString('academicYear', 0, 60) &&
         isValidOptionalString('note', 0, 1000) &&
         data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return hasOnlyAllowedFields([
+          'title', 'brief', 'registrationMethod', 'registrationUrl',
+          'imageUrl', 'active', 'authorId', 'authorName', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'title', 'brief', 'registrationMethod', 'registrationUrl',
+          'imageUrl', 'active', 'authorId', 'authorName', 'createdAt'
+        ]) &&
+        validString(data.title, 1, 150) &&
+        validString(data.brief, 1, 2000) &&
+        validString(data.registrationMethod, 1, 300) &&
+        data.registrationUrl is string &&
+        (data.registrationUrl == '' || isValidUrl(data.registrationUrl)) &&
+        data.imageUrl is string &&
+        (data.imageUrl == '' ||
+          isValidUrl(data.imageUrl) ||
+          (data.imageUrl.size() <= 200000 &&
+            data.imageUrl.matches('^data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$'))) &&
+        data.active is bool &&
+        validString(data.authorId, 1, 128) &&
+        validString(data.authorName, 1, 100) &&
         data.createdAt is timestamp;
     }
 
@@ -742,6 +787,22 @@ service cloud.firestore {
         request.resource.data.status in ['approved', 'rejected'];
 
       allow delete: if isHighBoard();
+    }
+
+    // Events: Publicly readable event strip; managed by High Board or HR/Branding Leads.
+    match /events/{eventId} {
+      allow read: if true;
+
+      allow create: if canManageEvents() &&
+        isValidEvent(request.resource.data) &&
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+
+      allow update: if canManageEvents() &&
+        isValidEvent(request.resource.data) &&
+        areImmutableFieldsUnchanged(['authorId', 'createdAt']);
+
+      allow delete: if canManageEvents();
     }
 
     // Default deny everything else

@@ -19,11 +19,15 @@ import {
   addSessionFeedback,
   updateOwnCredentials,
   reviewJoinRequest,
+  fetchPublicEvents,
+  createEvent,
+  deleteEvent,
 } from './services/api';
 import LoginPage from './pages/LoginPage';
 import GuestPage from './pages/GuestPage';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import EventBanner from './components/EventBanner';
 import HighBoardDashboard from './components/HighBoardDashboard';
 import TrackWorkspace from './components/TrackWorkspace';
 import CoreTeamDashboard from './components/CoreTeamDashboard';
@@ -39,6 +43,11 @@ function PortalShell() {
   const [tab, setTab] = useState('sessions'); // 'sessions' | 'workspace'
   const [selectedTrackId, setSelectedTrackId] = useState('ai');
   const [toastMsg, setToastMsg] = useState('');
+  const [publicEvents, setPublicEvents] = useState([]);
+
+  useEffect(() => {
+    fetchPublicEvents().then(setPublicEvents).catch(() => {});
+  }, []);
 
   const notify = (msg) => {
     setToastMsg(msg);
@@ -64,6 +73,7 @@ function PortalShell() {
   if (!user) {
     return (
       <div className="min-h-screen flex flex-col">
+        <EventBanner user={null} events={publicEvents} />
         <div className="flex-1">
           {guestMode ? (
             <GuestPage onBackToLogin={() => setGuestMode(false)} />
@@ -106,10 +116,20 @@ function PortalShell() {
     resolveTicket: async (id, reply) => { await resolveSupportTicket(user, id, reply); await refresh(); notify('Ticket marked Done'); },
     rateSession: async (p) => { await addSessionFeedback(user, p); await refresh(); notify('Evaluation submitted'); },
     reviewJoinRequest: async (id, status) => { await reviewJoinRequest(user, id, status); await refresh(); notify(`Join request ${status}`); },
+    createEvent: async (p) => { await createEvent(user, p); const evs = await fetchPublicEvents(); setPublicEvents(evs); await refresh(); notify('Event published'); },
+    deleteEvent: async (id) => { await deleteEvent(user, id); const evs = await fetchPublicEvents(); setPublicEvents(evs); await refresh(); notify('Event removed'); },
   };
 
   return (
     <div className="min-h-screen p-4 sm:p-6 max-w-7xl mx-auto pb-24">
+      <div className="-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-4">
+        <EventBanner
+          user={user}
+          events={data.events || publicEvents}
+          onCreateEvent={actions.createEvent}
+          onDeleteEvent={actions.deleteEvent}
+        />
+      </div>
       <Navbar
         onUpdateCredentials={async (creds) => {
           await updateOwnCredentials(user, creds);

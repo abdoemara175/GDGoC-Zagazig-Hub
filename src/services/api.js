@@ -151,6 +151,7 @@ export async function fetchPortalData(user) {
     supportTickets: ticketsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
     sessionFeedback: evalSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
     joinRequests,
+    events: await fetchPublicEvents(),
   };
 }
 
@@ -380,4 +381,30 @@ export async function submitJoinRequest(payload) {
 export async function reviewJoinRequest(user, reqId, status) {
   if (!IS_LIVE) return demoBackend.reviewJoinRequest(user.id, reqId, status);
   await updateDoc(doc(db, 'joinRequests', reqId), { status });
+}
+
+export async function fetchPublicEvents() {
+  if (!IS_LIVE) return demoBackend.getPublicEvents();
+  const snap = await getDocs(query(collection(db, 'events'), where('active', '==', true)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function createEvent(user, payload) {
+  if (!IS_LIVE) return demoBackend.createEvent(user.id, payload);
+  await addDoc(collection(db, 'events'), {
+    title: String(payload.title || '').trim(),
+    brief: String(payload.brief || '').trim(),
+    registrationMethod: String(payload.registrationMethod || '').trim(),
+    registrationUrl: String(payload.registrationUrl || '').trim(),
+    imageUrl: String(payload.imageUrl || '').trim(),
+    active: true,
+    authorId: user.id,
+    authorName: user.name,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function deleteEvent(user, eventId) {
+  if (!IS_LIVE) return demoBackend.deleteEvent(user.id, eventId);
+  await deleteDoc(doc(db, 'events', eventId));
 }

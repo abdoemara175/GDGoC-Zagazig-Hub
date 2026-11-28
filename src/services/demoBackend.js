@@ -235,6 +235,7 @@ export function createSeedDb() {
     ],
     sessionFeedback: [],
     joinRequests: [],
+    events: [],
     auditLogs: [],
   };
 }
@@ -372,6 +373,7 @@ export class DemoBackend {
           : ['lead', 'co_lead'].includes(user.role)
           ? (db.joinRequests || []).filter((r) => user.trackIds.includes(r.trackId))
           : [],
+      events: db.events || [],
       auditLogs: isBoard ? db.auditLogs || [] : [],
     };
   }
@@ -649,6 +651,46 @@ export class DemoBackend {
     }
     if (!['approved', 'rejected'].includes(status)) throw new Error('INVALID_STATUS');
     req.status = status;
+    this.save(db);
+  }
+
+  _canManageEvents(user) {
+    if (user.role === 'high_board') return true;
+    return user.role === 'lead' && (user.trackIds || []).some((t) => t === 'hr' || t === 'branding');
+  }
+
+  getPublicEvents() {
+    const db = this.load();
+    return (db.events || []).filter((e) => e.active !== false);
+  }
+
+  createEvent(uid, payload) {
+    const db = this.load();
+    const user = this._requireUser(db, uid);
+    if (!this._canManageEvents(user)) throw new Error('FORBIDDEN');
+    db.events = db.events || [];
+    const ev = {
+      id: 'ev_' + Math.random().toString(36).slice(2, 9),
+      title: String(payload.title || '').trim(),
+      brief: String(payload.brief || '').trim(),
+      registrationMethod: String(payload.registrationMethod || '').trim(),
+      registrationUrl: String(payload.registrationUrl || '').trim(),
+      imageUrl: String(payload.imageUrl || '').trim(),
+      active: true,
+      authorId: user.id,
+      authorName: user.name,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    db.events.unshift(ev);
+    this.save(db);
+    return ev;
+  }
+
+  deleteEvent(uid, eventId) {
+    const db = this.load();
+    const user = this._requireUser(db, uid);
+    if (!this._canManageEvents(user)) throw new Error('FORBIDDEN');
+    db.events = (db.events || []).filter((e) => e.id !== eventId);
     this.save(db);
   }
 }

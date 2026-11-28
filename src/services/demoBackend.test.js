@@ -120,4 +120,26 @@ describe('DemoBackend role & permission boundaries', () => {
     backend.reviewJoinRequest('u_chapter_lead', req.id, 'approved');
     expect(backend.getAll('u_chapter_lead').joinRequests[0].status).toBe('approved');
   });
+
+  it('restricts global event banner creation to Chapter Lead, HR Lead, and Branding Lead', () => {
+    expect(() =>
+      backend.createEvent('u_ai_lead', {
+        title: 'Unauthorized Event',
+        brief: 'Test',
+        registrationMethod: 'Form',
+        registrationUrl: 'https://forms.gle/test',
+      })
+    ).toThrow('FORBIDDEN');
+
+    const ev = backend.createEvent('u_chapter_lead', {
+      title: 'GDG DevFest Zagazig',
+      brief: 'Annual tech conference',
+      registrationMethod: 'Register via form',
+      registrationUrl: 'https://forms.gle/devfest',
+    });
+    expect(backend.getPublicEvents().length).toBe(1);
+    expect(backend.getPublicEvents()[0].title).toBe('GDG DevFest Zagazig');
+    backend.deleteEvent('u_chapter_lead', ev.id);
+    expect(backend.getPublicEvents().length).toBe(0);
+  });
 });
