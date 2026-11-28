@@ -60,7 +60,7 @@ export default function BestMembersCard({
                 setSelected(bestInfo.bestMemberIds || []);
                 setEditing((v) => !v);
               }}
-              className="paper-btn bg-[#FBBC04] px-3 py-1 text-xs"
+              className="paper-btn bg-[#FBBC04] text-[#231f2e] px-3 py-1 text-xs"
             >
               {t('edit')}
             </button>
@@ -102,7 +102,7 @@ export default function BestMembersCard({
           </label>
 
           <div>
-            <p className="text-xs font-bold text-[#6b6478] mb-2">{t('pickBestMembers')}</p>
+            <p className="text-xs font-bold text-[var(--mute)] mb-2">{t('pickBestMembers')} ({selected.length}/5)</p>
             <div className="flex flex-wrap gap-2">
               {members.map((m) => {
                 const active = selected.includes(m.id);
@@ -111,8 +111,8 @@ export default function BestMembersCard({
                     key={m.id}
                     type="button"
                     onClick={() => toggleMember(m.id)}
-                    className={`px-3 py-1 rounded-full text-xs font-extrabold border-2 border-[#231f2e] ${
-                      active ? 'bg-[#FBBC04]' : 'bg-[#f3ede2]'
+                    className={`px-3 py-1 rounded-full text-xs font-extrabold border-2 border-[var(--ink)] ${
+                      active ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper)] text-[var(--ink)]'
                     }`}
                   >
                     {m.name}

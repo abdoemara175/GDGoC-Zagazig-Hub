@@ -108,7 +108,7 @@ export default function AdminUsersModal({ onClose, onCreateUser }) {
             </div>
           )}
 
-          <div className="p-3 rounded-xl bg-[#f3ede2] border border-[#231f2e] text-xs">
+          <div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--ink)] text-xs">
             <div className="font-extrabold">{t('autoPasswordNote')}</div>
             <div className="mt-1 font-mono font-bold text-[#4285F4]">
               Preview: {previewPassword}
@@ -117,7 +117,7 @@ export default function AdminUsersModal({ onClose, onCreateUser }) {
 
           {err && <p className="text-xs font-extrabold text-[#ea4335]">{err}</p>}
           {createdInfo && (
-            <div className="p-3 rounded-xl bg-green-50 border-2 border-[#34A853] text-xs font-bold">
+            <div className="p-3 rounded-xl bg-green-50 dark:bg-green-950/30 border-2 border-[#34A853] text-xs font-bold">
               Provisioned <b>{createdInfo.user.email}</b> · Initial password:{' '}
               <code>{createdInfo.generatedPassword}</code>
             </div>

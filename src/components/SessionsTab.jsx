@@ -271,7 +271,7 @@ export default function SessionsTab({
               className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-semibold text-sm"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
               <label className="block text-xs font-extrabold mb-1">{t('date')}</label>
               <input

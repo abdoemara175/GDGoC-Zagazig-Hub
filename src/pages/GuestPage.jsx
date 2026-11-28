@@ -40,7 +40,7 @@ export default function GuestPage({ onBackToLogin }) {
             onClick={onBackToLogin}
             className="paper-btn bg-[#4285F4] text-white px-4 py-1.5 text-xs flex items-center gap-1.5"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
             {t('backToLogin')}
           </button>
         </div>
@@ -111,7 +111,8 @@ export default function GuestPage({ onBackToLogin }) {
                   className="w-12 h-12 rounded-full object-cover border-2 border-[var(--ink)]"
                 />
                 <div>
-                  <h3 className="font-display text-lg" style={{ color: tr.color }}>
+                  <h3 className="font-display text-lg flex items-center gap-2 text-[var(--ink)]">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tr.color }} />
                     {tr.name}
                   </h3>
                   <span className="text-[11px] font-bold text-[var(--mute)] uppercase">{tr.category}</span>

@@ -32,7 +32,7 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
 
   return (
     <div className="space-y-5">
-      <div className="paper-card p-4 bg-[#fff8dc] border-s-8 border-s-[#FBBC04] flex items-center gap-3">
+      <div className="paper-card p-4 bg-[#fff8dc] dark:bg-[#2a2438] border-s-8 border-s-[#FBBC04] flex items-center gap-3">
         <Info className="w-5 h-5 text-[#e8a317] shrink-0" />
         <p className="text-sm font-bold">{t('coreTeamNote')}</p>
       </div>
@@ -90,24 +90,29 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
             </form>
           )}
 
-          {tasks.map((task) => (
-            <div key={task.id} className="paper-card-sm p-4 flex items-start justify-between gap-2">
-              <div>
-                <h4 className="font-extrabold text-base">{task.title}</h4>
-                <p className="text-sm text-[#6b6478]" dir="auto">{task.description}</p>
-                <span className="text-xs font-bold text-[#6b6478]">📅 {task.deadline}</span>
+          {tasks.length === 0 ? (
+            <p className="text-sm font-bold text-[var(--mute)]">{t('noTasks')}</p>
+          ) : (
+            tasks.map((task) => (
+              <div key={task.id} className="paper-card-sm p-4 flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1 break-words">
+                  <h4 className="font-extrabold text-base" dir="auto">{task.title}</h4>
+                  <p className="text-sm text-[var(--mute)]" dir="auto">{task.description}</p>
+                  <span className="text-xs font-bold text-[var(--mute)]">📅 {task.deadline}</span>
+                </div>
+                {task.createdBy === user.id && (
+                  <button
+                    type="button"
+                    aria-label={t('delete')}
+                    onClick={() => actions.deleteTask(task.id)}
+                    className="paper-btn bg-[#EA4335] text-white p-1.5 shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-              {task.createdBy === user.id && (
-                <button
-                  type="button"
-                  onClick={() => actions.deleteTask(task.id)}
-                  className="paper-btn bg-[#EA4335] text-white p-1.5"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          ))}
+            ))
+          )}
         </section>
 
         <section className="paper-card p-5 space-y-3">
@@ -118,8 +123,9 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
             </h3>
             <button
               type="button"
+              aria-label={t('addAnnouncement')}
               onClick={() => setShowAnnForm((v) => !v)}
-              className="paper-btn bg-[#FBBC04] px-2.5 py-1 text-xs"
+              className="paper-btn bg-[#FBBC04] text-[#231f2e] px-2.5 py-1 text-xs"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -145,12 +151,16 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
               </button>
             </form>
           )}
-          {announcements.map((a) => (
-            <div key={a.id} className="paper-card-sm p-3">
-              <div className="font-extrabold text-sm">{a.title}</div>
-              <p className="text-xs text-[#6b6478]" dir="auto">{a.body}</p>
-            </div>
-          ))}
+          {announcements.length === 0 ? (
+            <p className="text-xs font-bold text-[var(--mute)]">{t('noAnnouncements')}</p>
+          ) : (
+            announcements.map((a) => (
+              <div key={a.id} className="paper-card-sm p-3">
+                <div className="font-extrabold text-sm" dir="auto">{a.title}</div>
+                <p className="text-xs text-[var(--mute)]" dir="auto">{a.body}</p>
+              </div>
+            ))
+          )}
         </section>
       </div>
     </div>

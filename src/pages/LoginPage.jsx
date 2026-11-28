@@ -196,7 +196,7 @@ export default function LoginPage({ onEnterGuest }) {
           </div>
 
           {error && (
-            <p role="alert" className="text-sm font-extrabold text-[#ea4335] bg-red-50 border border-[#ea4335] rounded-lg px-3 py-2">
+            <p role="alert" className="text-sm font-extrabold text-[#ea4335] bg-red-50 dark:bg-red-950/40 border border-[#ea4335] rounded-lg px-3 py-2">
               {error}
             </p>
           )}

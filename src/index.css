@@ -6,6 +6,7 @@
   --paper-card: rgba(255, 252, 245, 0.94);
   --paper-sm: #fffdf7;
   --ink: #231f2e;
+  --shadow-ink: #231f2e;
   --mute: #6b6478;
   --gdg-blue: #4285f4;
   --gdg-red: #ea4335;
@@ -18,6 +19,7 @@ html.dark {
   --paper-card: #1b1827;
   --paper-sm: #252136;
   --ink: #f3eee6;
+  --shadow-ink: #08070d;
   --mute: #b4acc7;
 }
 
@@ -79,12 +81,17 @@ html.dark .paper-btn {
 
 .paper-btn:hover:not(:disabled) {
   transform: translate(1px, 1px);
-  box-shadow: 2px 2px 0 var(--ink);
+  box-shadow: 2px 2px 0 var(--shadow-ink);
 }
 
 .paper-btn:active:not(:disabled) {
   transform: translate(3px, 3px);
-  box-shadow: 0 0 0 var(--ink);
+  box-shadow: 0 0 0 var(--shadow-ink);
+}
+
+.paper-btn:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 2px;
 }
 
 .paper-btn:disabled {
