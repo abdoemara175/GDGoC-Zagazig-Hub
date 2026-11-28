@@ -134,6 +134,21 @@ service cloud.firestore {
     //   - details: string (optional, 0..2000 chars, immutable)
     //   - createdAt: timestamp (required, == request.time on create, immutable)
     //
+    // Collection: joinRequests
+    // Document ID: {reqId}
+    // Fields:
+    //   - name: string (required, 1..100 chars, immutable)
+    //   - phone: string (required, 7..20 chars, immutable)
+    //   - email: string (required, valid email, <= 120 chars, immutable)
+    //   - trackId: string (required, 1..60 chars, immutable)
+    //   - university: string (optional, 0..120 chars, immutable)
+    //   - faculty: string (optional, 0..120 chars, immutable)
+    //   - major: string (optional, 0..120 chars, immutable)
+    //   - academicYear: string (optional, 0..60 chars, immutable)
+    //   - note: string (optional, 0..1000 chars, immutable)
+    //   - status: string (required, 'pending' on create -> 'approved' | 'rejected' on update)
+    //   - createdAt: timestamp (required, == request.time on create, immutable)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -431,6 +446,26 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidJoinRequest(data) {
+      return hasOnlyAllowedFields([
+          'name', 'phone', 'email', 'trackId',
+          'university', 'faculty', 'major', 'academicYear',
+          'note', 'status', 'createdAt'
+        ]) &&
+        hasRequiredFields(['name', 'phone', 'email', 'trackId', 'status', 'createdAt']) &&
+        validString(data.name, 1, 100) &&
+        validString(data.phone, 7, 20) &&
+        isValidEmail(data.email) &&
+        validString(data.trackId, 1, 60) &&
+        isValidOptionalString('university', 0, 120) &&
+        isValidOptionalString('faculty', 0, 120) &&
+        isValidOptionalString('major', 0, 120) &&
+        isValidOptionalString('academicYear', 0, 60) &&
+        isValidOptionalString('note', 0, 1000) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -682,6 +717,31 @@ service cloud.firestore {
         request.resource.data.createdAt == request.time;
 
       allow update, delete: if false;
+    }
+
+    // Join Requests: Public guests can submit an application with strict validation;
+    // applicant PII is readable only by High Board or the target track's Lead/Co-Lead;
+    // updatable only to 'approved' or 'rejected' with all applicant fields immutable;
+    // deletable only by High Board.
+    match /joinRequests/{reqId} {
+      allow read: if isHighBoard() ||
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId));
+
+      allow create: if isValidJoinRequest(request.resource.data) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time;
+
+      allow update: if (isHighBoard() ||
+          (isLeadOrCoLead() && hasTrack(resource.data.trackId))) &&
+        isValidJoinRequest(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'name', 'phone', 'email', 'trackId',
+          'university', 'faculty', 'major', 'academicYear',
+          'note', 'createdAt'
+        ]) &&
+        request.resource.data.status in ['approved', 'rejected'];
+
+      allow delete: if isHighBoard();
     }
 
     // Default deny everything else

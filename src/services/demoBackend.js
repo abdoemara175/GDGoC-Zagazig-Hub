@@ -234,6 +234,7 @@ export function createSeedDb() {
       },
     ],
     sessionFeedback: [],
+    joinRequests: [],
     auditLogs: [],
   };
 }
@@ -365,6 +366,12 @@ export class DemoBackend {
       users,
       supportTickets,
       sessionFeedback,
+      joinRequests:
+        user.role === 'high_board'
+          ? db.joinRequests || []
+          : ['lead', 'co_lead'].includes(user.role)
+          ? (db.joinRequests || []).filter((r) => user.trackIds.includes(r.trackId))
+          : [],
       auditLogs: isBoard ? db.auditLogs || [] : [],
     };
   }
@@ -605,6 +612,44 @@ export class DemoBackend {
       });
       this.save(db);
     }
+  }
+
+  submitJoinRequest(payload) {
+    const db = this.load();
+    db.joinRequests = db.joinRequests || [];
+    const req = {
+      id: 'jr_' + Math.random().toString(36).slice(2, 9),
+      name: String(payload.name || '').trim(),
+      email: String(payload.email || '').trim(),
+      phone: String(payload.phone || '').trim(),
+      university: String(payload.university || '').trim(),
+      faculty: String(payload.faculty || '').trim(),
+      major: String(payload.major || '').trim(),
+      academicYear: String(payload.academicYear || '').trim(),
+      trackId: String(payload.trackId || 'ai'),
+      note: String(payload.note || '').trim(),
+      status: 'pending',
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    db.joinRequests.unshift(req);
+    this.save(db);
+    return req;
+  }
+
+  reviewJoinRequest(uid, reqId, status) {
+    const db = this.load();
+    const actor = this._requireUser(db, uid);
+    db.joinRequests = db.joinRequests || [];
+    const req = db.joinRequests.find((r) => r.id === reqId);
+    if (!req) throw new Error('NOT_FOUND');
+    if (actor.role !== 'high_board') {
+      if (!['lead', 'co_lead'].includes(actor.role) || !actor.trackIds.includes(req.trackId)) {
+        throw new Error('FORBIDDEN');
+      }
+    }
+    if (!['approved', 'rejected'].includes(status)) throw new Error('INVALID_STATUS');
+    req.status = status;
+    this.save(db);
   }
 }
 

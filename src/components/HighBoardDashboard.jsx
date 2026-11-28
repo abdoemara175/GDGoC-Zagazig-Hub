@@ -333,6 +333,46 @@ export default function HighBoardDashboard({
         actions={actions}
       />
 
+      {(data.joinRequests || []).length > 0 && (
+        <section className="paper-card p-5 space-y-3">
+          <h3 className="font-display text-lg">Guest Join Requests ({data.joinRequests.length})</h3>
+          <div className="space-y-2">
+            {data.joinRequests.map((jr) => (
+              <div key={jr.id} className="paper-card-sm p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="font-extrabold text-sm">{jr.name} · <span className="text-[#4285F4] uppercase">{jr.trackId}</span></div>
+                  <div className="text-[var(--mute)] font-semibold" dir="ltr">{jr.email} · {jr.phone}</div>
+                  {(jr.university || jr.faculty || jr.major || jr.academicYear) && (
+                    <div className="text-[var(--mute)]">{[jr.university, jr.faculty, jr.major, jr.academicYear].filter(Boolean).join(' · ')}</div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full font-extrabold border border-[var(--ink)] bg-[var(--paper)] capitalize">{jr.status}</span>
+                  {jr.status === 'pending' && actions.reviewJoinRequest && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => actions.reviewJoinRequest(jr.id, 'approved')}
+                        className="paper-btn bg-[#34A853] text-white px-2.5 py-1 text-xs"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => actions.reviewJoinRequest(jr.id, 'rejected')}
+                        className="paper-btn bg-[#EA4335] text-white px-2.5 py-1 text-xs"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {isChapterOrHrLead && (data.auditLogs || []).length > 0 && (
         <section className="paper-card p-5 space-y-3">
           <h3 className="font-display text-lg">End-of-Day Credential Audit Log</h3>

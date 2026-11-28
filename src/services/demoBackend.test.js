@@ -100,4 +100,24 @@ describe('DemoBackend role & permission boundaries', () => {
     expect(updated.status).toBe('submitted');
     expect(updated.submissionLink).toBe('https://github.com/example/solution');
   });
+
+  it('allows guest joinRequests while restricting read/review to High Board and Track Leads', () => {
+    const req = backend.submitJoinRequest({
+      name: 'Guest Applicant',
+      email: 'guest.applicant@gmail.com',
+      phone: '01011223344',
+      university: 'Zagazig University',
+      faculty: 'Computer and Information',
+      major: 'CS',
+      academicYear: '2nd Year',
+      trackId: 'ai',
+    });
+    expect(req.status).toBe('pending');
+    expect(backend.getAll('u_mem_ai_1').joinRequests).toEqual([]);
+    expect(backend.getAll('u_chapter_lead').joinRequests.length).toBe(1);
+
+    expect(() => backend.reviewJoinRequest('u_mem_ai_1', req.id, 'approved')).toThrow('FORBIDDEN');
+    backend.reviewJoinRequest('u_chapter_lead', req.id, 'approved');
+    expect(backend.getAll('u_chapter_lead').joinRequests[0].status).toBe('approved');
+  });
 });

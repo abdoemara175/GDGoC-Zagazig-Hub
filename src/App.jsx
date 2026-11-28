@@ -18,10 +18,12 @@ import {
   resolveSupportTicket,
   addSessionFeedback,
   updateOwnCredentials,
+  reviewJoinRequest,
 } from './services/api';
 import LoginPage from './pages/LoginPage';
 import GuestPage from './pages/GuestPage';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import HighBoardDashboard from './components/HighBoardDashboard';
 import TrackWorkspace from './components/TrackWorkspace';
 import CoreTeamDashboard from './components/CoreTeamDashboard';
@@ -60,10 +62,17 @@ function PortalShell() {
   }, [user, refresh]);
 
   if (!user) {
-    return guestMode ? (
-      <GuestPage onBackToLogin={() => setGuestMode(false)} />
-    ) : (
-      <LoginPage onEnterGuest={() => setGuestMode(true)} />
+    return (
+      <div className="min-h-screen flex flex-col">
+        <div className="flex-1">
+          {guestMode ? (
+            <GuestPage onBackToLogin={() => setGuestMode(false)} />
+          ) : (
+            <LoginPage onEnterGuest={() => setGuestMode(true)} />
+          )}
+        </div>
+        <Footer />
+      </div>
     );
   }
 
@@ -96,6 +105,7 @@ function PortalShell() {
     createTicket: async (p) => { await createSupportTicket(user, p); await refresh(); notify('Ticket sent to High Board & HR'); },
     resolveTicket: async (id, reply) => { await resolveSupportTicket(user, id, reply); await refresh(); notify('Ticket marked Done'); },
     rateSession: async (p) => { await addSessionFeedback(user, p); await refresh(); notify('Evaluation submitted'); },
+    reviewJoinRequest: async (id, status) => { await reviewJoinRequest(user, id, status); await refresh(); notify(`Join request ${status}`); },
   };
 
   return (
@@ -189,6 +199,7 @@ function PortalShell() {
           {toastMsg}
         </div>
       )}
+      <Footer />
     </div>
   );
 }

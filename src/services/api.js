@@ -119,6 +119,17 @@ export async function fetchPortalData(user) {
       : query(collection(db, 'sessionFeedback'), where('authorId', '==', user.id))
   );
 
+  let joinRequests = [];
+  if (isBoard) {
+    const jrSnap = await getDocs(collection(db, 'joinRequests'));
+    joinRequests = jrSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } else if (isLead) {
+    const jrSnap = await getDocs(
+      query(collection(db, 'joinRequests'), where('trackId', 'in', trackIds.slice(0, 10)))
+    );
+    joinRequests = jrSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+
   const sessions = sessSnap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .filter(
@@ -139,6 +150,7 @@ export async function fetchPortalData(user) {
     users,
     supportTickets: ticketsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
     sessionFeedback: evalSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    joinRequests,
   };
 }
 
@@ -299,6 +311,7 @@ export async function provisionUser(adminUser, payload) {
         role: payload.role,
         track: (payload.trackIds || []).join(','),
         password,
+        sendEmail: true,
       }),
     }).catch(() => {});
   }
@@ -344,4 +357,27 @@ export async function sendEmailViaAppsScript({ to, subject, body }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'sendEmail', to, subject, body }),
   });
+}
+
+export async function submitJoinRequest(payload) {
+  if (!IS_LIVE) return demoBackend.submitJoinRequest(payload);
+  const docRef = await addDoc(collection(db, 'joinRequests'), {
+    name: String(payload.name || '').trim(),
+    email: String(payload.email || '').trim(),
+    phone: String(payload.phone || '').trim(),
+    university: String(payload.university || '').trim(),
+    faculty: String(payload.faculty || '').trim(),
+    major: String(payload.major || '').trim(),
+    academicYear: String(payload.academicYear || '').trim(),
+    trackId: String(payload.trackId || 'ai'),
+    note: String(payload.note || '').trim(),
+    status: 'pending',
+    createdAt: serverTimestamp(),
+  });
+  return { id: docRef.id };
+}
+
+export async function reviewJoinRequest(user, reqId, status) {
+  if (!IS_LIVE) return demoBackend.reviewJoinRequest(user.id, reqId, status);
+  await updateDoc(doc(db, 'joinRequests', reqId), { status });
 }
