@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Lock, Settings, Globe, Sun, Moon, Sparkles, Compass, Eye, EyeOff } from 'lucide-react';
+import { Lock, Settings, Globe, Sun, Moon, Sparkles, Compass, Eye, EyeOff, Laptop, Code2, Cpu, ShieldCheck, Terminal, Smartphone } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { IS_LIVE } from '../config/firebase';
@@ -62,15 +62,39 @@ export default function LoginPage({ onEnterGuest }) {
         <div className="fixed bottom-0 left-0 w-40 h-40 bg-[#34A853] opacity-90 -translate-x-12 translate-y-14 -rotate-6 border-2 border-[#231f2e]" />
         <div className="fixed bottom-0 right-0 w-44 h-44 bg-[#4285F4] opacity-90 translate-x-14 translate-y-14 rotate-12 border-2 border-[#231f2e]" />
 
-        <img
-          src={`${import.meta.env.BASE_URL}media/GDG Logo.jpg`}
-          alt=""
-          className="hidden md:block fixed top-14 start-12 w-20 h-20 rounded-full object-cover border-2 border-[#231f2e] opacity-25"
-        />
-        <span className="hidden md:block fixed top-[28%] start-10 font-display text-2xl text-[#4285F4]/25">&lt;/&gt; AI · Web · Flutter</span>
-        <span className="hidden md:block fixed bottom-[22%] start-10 font-display text-xl text-[#34A853]/25">&#123; Cyber · Robotics · CS50 &#125;</span>
-        <span className="hidden md:block fixed top-[24%] end-10 font-display text-xl text-[#EA4335]/25">UI-UX · Branding · HR</span>
-        <span className="hidden md:block fixed bottom-[18%] end-12 font-display text-2xl text-[#FBBC04]/30">GDG Zagazig · S5</span>
+        {/* Paper-craft tech icon stickers (no watermark logo or track text) */}
+        <div className="hidden md:flex fixed top-[18%] start-12 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center -rotate-12 opacity-65">
+          {/* Flutter geometric wing icon */}
+          <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none">
+            <path d="M14.3 2L4 12.3l3.2 3.2L20.7 2H14.3z" fill="#54C5F8" />
+            <path d="M14.3 11.4l-5.5 5.5 3.2 3.2 8.7-8.7h-6.4z" fill="#4285F4" />
+            <path d="M12 20.1l2.3 2.3h6.4l-5.5-5.5L12 20.1z" fill="#01579B" />
+          </svg>
+        </div>
+
+        <div className="hidden md:flex fixed top-[42%] start-16 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center rotate-6 opacity-65">
+          <Laptop className="w-6 h-6 text-[#34A853]" />
+        </div>
+
+        <div className="hidden md:flex fixed bottom-[20%] start-14 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center -rotate-6 opacity-65">
+          <ShieldCheck className="w-6 h-6 text-[#EA4335]" />
+        </div>
+
+        <div className="hidden md:flex fixed top-[20%] end-14 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center rotate-12 opacity-65">
+          <Code2 className="w-6 h-6 text-[#4285F4]" />
+        </div>
+
+        <div className="hidden md:flex fixed top-[46%] end-16 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center -rotate-12 opacity-65">
+          <Cpu className="w-6 h-6 text-[#FBBC04]" />
+        </div>
+
+        <div className="hidden md:flex fixed bottom-[22%] end-14 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center rotate-6 opacity-65">
+          <Terminal className="w-6 h-6 text-[#34A853]" />
+        </div>
+
+        <div className="hidden lg:flex fixed top-[14%] start-[26%] w-10 h-10 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] items-center justify-center rotate-12 opacity-55">
+          <Smartphone className="w-5 h-5 text-[#4285F4]" />
+        </div>
       </div>
 
       {/* Top-end corner Settings button (auto-flips LTR/RTL) */}
