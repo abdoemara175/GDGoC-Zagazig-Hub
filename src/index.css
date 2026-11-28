@@ -101,7 +101,15 @@ html.dark .bg-\[\#fffdf0\] {
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #161321 !important;
+  background-color: var(--paper-sm) !important;
   color: var(--ink) !important;
   border-color: #4a4368 !important;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--paper-sm) inset !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
