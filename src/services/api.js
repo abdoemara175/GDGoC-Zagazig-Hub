@@ -15,6 +15,7 @@ import {
   deleteDoc,
   query,
   where,
+  onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db, EMAIL_DOMAIN, IS_LIVE, getSecondaryAuth, APPS_SCRIPT_URL } from '../config/firebase';
@@ -387,6 +388,19 @@ export async function fetchPublicEvents() {
   if (!IS_LIVE) return demoBackend.getPublicEvents();
   const snap = await getDocs(query(collection(db, 'events'), where('active', '==', true)));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export function subscribePublicEvents(onUpdate) {
+  if (!IS_LIVE) {
+    onUpdate(demoBackend.getPublicEvents());
+    return () => {};
+  }
+  const q = query(collection(db, 'events'), where('active', '==', true));
+  return onSnapshot(
+    q,
+    (snap) => onUpdate(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    () => {}
+  );
 }
 
 export async function createEvent(user, payload) {

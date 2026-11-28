@@ -156,7 +156,7 @@ service cloud.firestore {
     //   - brief: string (required, 1..2000 chars)
     //   - registrationMethod: string (required, 1..300 chars)
     //   - registrationUrl: string (required, '' or valid http/https URL, <= 500 chars)
-    //   - imageUrl: string (required, '' or valid http/https URL <= 500 chars, or data:image/ base64 <= 200000 chars)
+    //   - imageUrl: string (required, '' or valid http/https URL, <= 500 chars)
     //   - active: bool (required)
     //   - authorId: string (required, 1..128 chars, == auth.uid on create, immutable)
     //   - authorName: string (required, 1..100 chars)
@@ -501,10 +501,7 @@ service cloud.firestore {
         data.registrationUrl is string &&
         (data.registrationUrl == '' || isValidUrl(data.registrationUrl)) &&
         data.imageUrl is string &&
-        (data.imageUrl == '' ||
-          isValidUrl(data.imageUrl) ||
-          (data.imageUrl.size() <= 200000 &&
-            data.imageUrl.matches('^data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$'))) &&
+        (data.imageUrl == '' || isValidUrl(data.imageUrl)) &&
         data.active is bool &&
         validString(data.authorId, 1, 128) &&
         validString(data.authorName, 1, 100) &&

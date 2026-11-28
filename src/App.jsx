@@ -20,6 +20,7 @@ import {
   updateOwnCredentials,
   reviewJoinRequest,
   fetchPublicEvents,
+  subscribePublicEvents,
   createEvent,
   deleteEvent,
 } from './services/api';
@@ -46,7 +47,7 @@ function PortalShell() {
   const [publicEvents, setPublicEvents] = useState([]);
 
   useEffect(() => {
-    fetchPublicEvents().then(setPublicEvents).catch(() => {});
+    return subscribePublicEvents(setPublicEvents);
   }, []);
 
   const notify = (msg) => {

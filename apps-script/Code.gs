@@ -1,11 +1,12 @@
 /**
- * GDG On Campus Zagazig (Season 5) — Google Apps Script Companion
+ * GDG On Campus Zagazig (Season 5) — Google Apps Script 2-Way Sync & Email Companion
  * Deploy as Web App (Execute as: Me = hrgdsczag@gmail.com, Who has access: Anyone)
- * Keeps the backing Google Sheet 100% PRIVATE.
+ * Keeps the backing Google Sheets 100% PRIVATE.
  */
 
 const SHEET_NAME = 'Members';
 const HMAC_SECRET_PROP = 'GDG_HMAC_SECRET';
+const MEMBER_TABS = ['High Board', 'Board', 'Core Team', 'Members'];
 
 function getOrCreateSecret_() {
   const props = PropertiesService.getScriptProperties();
@@ -23,27 +24,26 @@ function hmacHex_(value) {
   return sig.map((b) => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
 }
 
+function isSha256Hex_(val) {
+  return /^[a-f0-9]{64}$/i.test(String(val || '').trim());
+}
+
 function generateDefaultPassword_(name, phone) {
   const firstName = (String(name || 'user').trim().split(/\s+/)[0] || 'user').toLowerCase();
   const p4 = String(phone || '').replace(/\D/g, '').slice(-4).padStart(4, '0');
   return firstName + p4[3] + p4[0] + p4[2];
 }
 
-function ensureSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_NAME);
+function ensureSheet_(tabName, headers) {
+  const props = PropertiesService.getScriptProperties();
+  const opsId = props.getProperty('GDG_OPS_SHEET_ID');
+  const ss = opsId && !MEMBER_TABS.includes(tabName)
+    ? SpreadsheetApp.openById(opsId)
+    : SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(tabName);
   if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
-    sheet.appendRow([
-      'Encrypted ID',
-      'Encrypted Password',
-      'Name',
-      'Encrypted Phone',
-      'Email',
-      'Role',
-      'Track',
-      'Created At',
-    ]);
+    sheet = ss.insertSheet(tabName);
+    sheet.appendRow(headers);
     sheet.setFrozenRows(1);
   }
   return sheet;
@@ -61,6 +61,146 @@ function checkRateLimit_(key, maxPerMinute) {
 
 function isValidEmail_(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+}
+
+/**
+ * Run once from Apps Script Editor to install the 2-way onEdit trigger.
+ */
+function setupTriggers_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ScriptApp.getProjectTriggers().forEach((t) => {
+    if (t.getHandlerFunction() === 'onSheetEdit_') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('onSheetEdit_').forSpreadsheet(ss).onEdit().create();
+}
+
+/**
+ * Installable onEdit trigger:
+ * - In Member/Board tabs: auto-generates Encrypted ID, hashes plain Password (or generates
+ *   default password if blank), hashes plain Phone, fills Created At, and optionally pushes
+ *   to Firebase Firestore if GDG_FIREBASE_PROJECT_ID + GDG_FIREBASE_API_KEY are configured.
+ * - In Operations tabs (Announcements / Sessions / Tasks): pushes live updates to Firestore.
+ */
+function onSheetEdit_(e) {
+  if (!e || !e.range) return;
+  const sheet = e.range.getSheet();
+  const tabName = sheet.getName();
+  const row = e.range.getRow();
+  if (row <= 1) return;
+
+  if (MEMBER_TABS.includes(tabName)) {
+    const vals = sheet.getRange(row, 1, 1, 8).getValues()[0];
+    let [encId, passCell, name, phoneCell, email, role, track, createdAt] = vals.map((v) => String(v || '').trim());
+    if (!name && !email) return;
+
+    let dirty = false;
+    const rawPhoneDigits = phoneCell.replace(/\D/g, '');
+    const rawPassword = passCell && !isSha256Hex_(passCell)
+      ? passCell
+      : (!passCell ? generateDefaultPassword_(name, rawPhoneDigits) : '');
+
+    if (!encId && email) {
+      encId = 'GDG-' + hmacHex_(email.toLowerCase() + ':' + (phoneCell || name)).slice(0, 12).toUpperCase();
+      sheet.getRange(row, 1).setValue(encId);
+      dirty = true;
+    }
+    if (rawPassword) {
+      sheet.getRange(row, 2).setValue(hmacHex_(rawPassword));
+      dirty = true;
+    }
+    if (phoneCell && !isSha256Hex_(phoneCell)) {
+      sheet.getRange(row, 4).setValue(hmacHex_(phoneCell));
+      dirty = true;
+    }
+    if (!createdAt) {
+      sheet.getRange(row, 8).setValue(new Date().toISOString());
+      dirty = true;
+    }
+    if (dirty && isValidEmail_(email)) {
+      pushMemberToFirebaseIfConfigured_(name, email, role || 'member', track || 'ai', rawPassword);
+    }
+    return;
+  }
+
+  if (tabName === 'Announcements' || tabName === 'Sessions' || tabName === 'Tasks') {
+    pushOperationRowToFirestore_(tabName, sheet.getRange(row, 1, 1, 8).getValues()[0]);
+  }
+}
+
+function pushMemberToFirebaseIfConfigured_(name, email, role, track, rawPassword) {
+  const props = PropertiesService.getScriptProperties();
+  const projectId = props.getProperty('GDG_FIREBASE_PROJECT_ID');
+  const apiKey = props.getProperty('GDG_FIREBASE_API_KEY');
+  if (!projectId || !apiKey || !rawPassword) return;
+  try {
+    const authRes = UrlFetchApp.fetch(
+      'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + encodeURIComponent(apiKey),
+      {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({ email, password: rawPassword, returnSecureToken: true }),
+        muteHttpExceptions: true,
+      }
+    );
+    const authJson = JSON.parse(authRes.getContentText() || '{}');
+    if (authJson.localId && authJson.idToken) {
+      const username = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+      const trackIds = track.split(',').map((s) => ({ stringValue: s.trim().toLowerCase() })).filter((x) => x.stringValue);
+      UrlFetchApp.fetch(
+        'https://firestore.googleapis.com/v1/projects/' + projectId + '/databases/(default)/documents/users/' + authJson.localId,
+        {
+          method: 'patch',
+          contentType: 'application/json',
+          headers: { Authorization: 'Bearer ' + authJson.idToken },
+          payload: JSON.stringify({
+            fields: {
+              name: { stringValue: name },
+              username: { stringValue: username },
+              email: { stringValue: email },
+              role: { stringValue: role },
+              title: { stringValue: role },
+              trackIds: { arrayValue: { values: trackIds } },
+              active: { booleanValue: true },
+            },
+          }),
+          muteHttpExceptions: true,
+        }
+      );
+    }
+  } catch (_err) {
+    // Non-fatal: Sheet encryption still completed
+  }
+}
+
+function pushOperationRowToFirestore_(tabName, rowVals) {
+  const props = PropertiesService.getScriptProperties();
+  const projectId = props.getProperty('GDG_FIREBASE_PROJECT_ID');
+  const serviceToken = props.getProperty('GDG_SERVICE_BEARER');
+  if (!projectId || !serviceToken) return;
+  const col = tabName.toLowerCase();
+  const docId = String(rowVals[0] || '').trim() || ('sheet_' + new Date().getTime());
+  const fields =
+    tabName === 'Announcements'
+      ? {
+          trackId: { stringValue: String(rowVals[1] || 'ai').toLowerCase() },
+          title: { stringValue: String(rowVals[3] || '') },
+          body: { stringValue: String(rowVals[4] || '') },
+          authorName: { stringValue: String(rowVals[5] || 'Chapter Lead') },
+        }
+      : {
+          trackId: { stringValue: String(rowVals[1] || 'general').toLowerCase() },
+          title: { stringValue: String(rowVals[2] || '') },
+        };
+  UrlFetchApp.fetch(
+    'https://firestore.googleapis.com/v1/projects/' + projectId + '/databases/(default)/documents/' + col + '/' + docId,
+    {
+      method: 'patch',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + serviceToken },
+      payload: JSON.stringify({ fields }),
+      muteHttpExceptions: true,
+    }
+  );
 }
 
 function doPost(e) {
@@ -81,7 +221,16 @@ function doPost(e) {
           ContentService.MimeType.JSON
         );
       }
-      const sheet = ensureSheet_();
+      const sheet = ensureSheet_(SHEET_NAME, [
+        'Encrypted ID',
+        'Encrypted Password',
+        'Name',
+        'Encrypted Phone',
+        'Email',
+        'Role',
+        'Track',
+        'Created At',
+      ]);
       const rawPassword =
         payload.password ||
         generateDefaultPassword_(payload.name, payload.phone);
@@ -107,6 +256,59 @@ function doPost(e) {
       return ContentService.createTextOutput(JSON.stringify({ ok: true, id: encId })).setMimeType(
         ContentService.MimeType.JSON
       );
+    }
+
+    if (payload.action === 'syncSession') {
+      const sheet = ensureSheet_('Sessions', ['Session ID', 'Track', 'Target Roles', 'Title', 'Date', 'From', 'To', 'Google Meet Link']);
+      sheet.appendRow([
+        payload.id || ('s_' + new Date().getTime()),
+        payload.trackId || 'general',
+        (payload.targetRoles || ['all']).join(','),
+        payload.title || '',
+        payload.date || '',
+        payload.startTime || '',
+        payload.endTime || '',
+        payload.link || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncTask') {
+      const sheet = ensureSheet_('Tasks', ['Task ID', 'Track', 'Title', 'Deadline', 'Links', 'Created By']);
+      sheet.appendRow([
+        payload.id || ('t_' + new Date().getTime()),
+        payload.trackId || '',
+        payload.title || '',
+        payload.deadline || '',
+        (payload.links || []).join(' '),
+        payload.createdByName || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncAnnouncement') {
+      const sheet = ensureSheet_('Announcements', ['Announcement ID', 'Track', 'Type', 'Title', 'Body', 'Author']);
+      sheet.appendRow([
+        payload.id || ('a_' + new Date().getTime()),
+        payload.trackId || '',
+        payload.kind || 'update',
+        payload.title || '',
+        payload.body || '',
+        payload.authorName || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncAuditLog') {
+      const sheet = ensureSheet_('Audit Log', ['Log ID', 'User', 'Role', 'Changed', 'Timestamp']);
+      sheet.appendRow([
+        payload.id || ('log_' + new Date().getTime()),
+        payload.userName || '',
+        payload.role || '',
+        payload.changes || '',
+        payload.timestamp || new Date().toISOString(),
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
     }
 
     if (payload.action === 'sendEmail') {
