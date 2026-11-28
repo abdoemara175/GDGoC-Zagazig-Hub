@@ -83,13 +83,15 @@ function doPost(e) {
     }
 
     if (payload.action === 'sendEmail') {
-      MailApp.sendEmail({
+      const mailOpts = {
         to: payload.to,
         subject: payload.subject || 'GDG On Campus Zagazig',
         body: payload.body || '',
         name: 'GDG On Campus Zagazig',
         replyTo: 'hrgdsczag@gmail.com',
-      });
+      };
+      if (payload.htmlBody) mailOpts.htmlBody = payload.htmlBody;
+      MailApp.sendEmail(mailOpts);
       return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(
         ContentService.MimeType.JSON
       );
@@ -122,10 +124,26 @@ function sendCredentialEmail_(email, name, password, track) {
     'GDG On Campus Zagazig Team',
   ].join('\n');
 
+  const htmlBody = [
+    '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#f8f5ef;border:2px solid #231f2e;border-radius:16px;">',
+    '<h2 style="margin:0 0 8px;color:#231f2e;">GDG On Campus Zagazig · Season 5</h2>',
+    '<p style="margin:0 0 16px;color:#4b5563;">Hello <b>' + (name || 'Member') + '</b>, your account for <b>' + (track || 'Chapter') + '</b> is ready.</p>',
+    '<div style="background:#fff;border:1.5px solid #231f2e;border-radius:12px;padding:14px;margin-bottom:12px;">',
+    '<div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Username / Email (tap to select)</div>',
+    '<div style="margin-top:4px;font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#111827;user-select:all;-webkit-user-select:all;background:#f3f4f6;padding:8px 10px;border-radius:8px;">' + email + '</div>',
+    '<div style="margin-top:12px;font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Password (tap to select)</div>',
+    '<div style="margin-top:4px;font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#4285F4;user-select:all;-webkit-user-select:all;background:#eef2ff;padding:8px 10px;border-radius:8px;">' + password + '</div>',
+    '</div>',
+    '<a href="' + portalUrl + '" style="display:inline-block;background:#4285F4;color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:10px;border:2px solid #231f2e;">Open Chapter Portal →</a>',
+    '<p style="margin:14px 0 0;font-size:11px;color:#6b7280;">Please keep your credentials private. · GDG On Campus Zagazig Team</p>',
+    '</div>',
+  ].join('');
+
   MailApp.sendEmail({
     to: email,
     subject: subject,
     body: body,
+    htmlBody: htmlBody,
     name: 'GDG On Campus Zagazig',
     replyTo: 'hrgdsczag@gmail.com',
   });
