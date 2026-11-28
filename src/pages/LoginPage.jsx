@@ -162,7 +162,7 @@ export default function LoginPage({ onEnterGuest }) {
             />
             <label
               htmlFor="login-user"
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 px-1.5 text-sm font-extrabold text-[var(--mute)] bg-transparent peer-focus:bg-[var(--paper-sm)] dark:peer-focus:bg-[#161321] peer-[:not(:placeholder-shown)]:bg-[var(--paper-sm)] dark:peer-[:not(:placeholder-shown)]:bg-[#161321] transition-all duration-150 peer-focus:top-0 peer-focus:text-xs peer-focus:text-[#4285F4] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs"
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 px-1.5 text-sm font-extrabold text-[var(--mute)] bg-transparent peer-focus:bg-[var(--paper-sm)] peer-[:not(:placeholder-shown)]:bg-[var(--paper-sm)] transition-all duration-150 peer-focus:top-0 peer-focus:text-xs peer-focus:text-[#4285F4] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs"
             >
               {t('usernameOrEmail')}
             </label>
@@ -181,7 +181,7 @@ export default function LoginPage({ onEnterGuest }) {
             />
             <label
               htmlFor="login-pass"
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 px-1.5 text-sm font-extrabold text-[var(--mute)] bg-transparent peer-focus:bg-[var(--paper-sm)] dark:peer-focus:bg-[#161321] peer-[:not(:placeholder-shown)]:bg-[var(--paper-sm)] dark:peer-[:not(:placeholder-shown)]:bg-[#161321] transition-all duration-150 peer-focus:top-0 peer-focus:text-xs peer-focus:text-[#4285F4] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs"
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 px-1.5 text-sm font-extrabold text-[var(--mute)] bg-transparent peer-focus:bg-[var(--paper-sm)] peer-[:not(:placeholder-shown)]:bg-[var(--paper-sm)] transition-all duration-150 peer-focus:top-0 peer-focus:text-xs peer-focus:text-[#4285F4] peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs"
             >
               {t('password')}
             </label>
