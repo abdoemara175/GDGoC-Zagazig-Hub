@@ -121,7 +121,8 @@ function sendCredentialEmail_(email, name, password, track) {
     '',
     'Please keep your credentials private.',
     'Best regards,',
-    'GDG On Campus Zagazig Team',
+    'Abdelrahman Emara',
+    'Chapter Lead · GDG On Campus Zagazig',
   ].join('\n');
 
   const htmlBody = [
@@ -135,7 +136,7 @@ function sendCredentialEmail_(email, name, password, track) {
     '<div style="margin-top:4px;font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#4285F4;user-select:all;-webkit-user-select:all;background:#eef2ff;padding:8px 10px;border-radius:8px;">' + password + '</div>',
     '</div>',
     '<a href="' + portalUrl + '" style="display:inline-block;background:#4285F4;color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:10px;border:2px solid #231f2e;">Open Chapter Portal →</a>',
-    '<p style="margin:14px 0 0;font-size:11px;color:#6b7280;">Please keep your credentials private. · GDG On Campus Zagazig Team</p>',
+    '<p style="margin:14px 0 0;font-size:12px;color:#374151;">Best regards,<br/><b>Abdelrahman Emara</b><br/><span style="color:#6b7280;">Chapter Lead · GDG On Campus Zagazig</span></p>',
     '</div>',
   ].join('');
 
