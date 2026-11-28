@@ -41,7 +41,6 @@ export const TRACK_LEADS_LIST = [
   { track: 'UI-UX', leads: 'Mazen Abdelrasheed (Lead) · Mohamed Mosbah (Co-Lead)' },
   { track: 'BD', leads: 'Gader Yousry (Lead) · Kareem Yousry (Co-Lead)' },
   { track: 'Network', leads: 'Marwa Ayman (Lead) · Yousef Tamer Nabil (Co-Lead)' },
-  { track: 'Content', leads: 'Basant Essam Mohamed (Lead)' },
   { track: 'Graphic Design', leads: 'Donia Elgohary (Lead)' },
   { track: 'Marketing', leads: 'Rahma Fathy & Ola Khaled Abdelmonem (Leads)' },
   { track: 'Video Editing', leads: 'Menna Abdelrahman, Waad Hani Salim & Eman Elghrabawy (Leads)' },
