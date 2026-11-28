@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Lock, Settings, Globe, Sun, Moon, Sparkles, Compass, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -20,6 +20,21 @@ export default function LoginPage({ onEnterGuest }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    const hash = window.location.hash || '';
+    if (hash.startsWith('#copy-user=')) {
+      const val = decodeURIComponent(hash.slice('#copy-user='.length));
+      setUsername(val);
+      navigator.clipboard?.writeText(val).catch(() => {});
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } else if (hash.startsWith('#copy-pass=')) {
+      const val = decodeURIComponent(hash.slice('#copy-pass='.length));
+      setPassword(val);
+      navigator.clipboard?.writeText(val).catch(() => {});
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
