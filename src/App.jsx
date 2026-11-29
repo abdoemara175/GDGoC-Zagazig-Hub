@@ -29,6 +29,7 @@ import GuestPage from './pages/GuestPage';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import EventBanner from './components/EventBanner';
+import { collectDueSessionReminders } from './utils/sessionReminders';
 import HighBoardDashboard from './components/HighBoardDashboard';
 import TrackWorkspace from './components/TrackWorkspace';
 import CoreTeamDashboard from './components/CoreTeamDashboard';
@@ -38,7 +39,7 @@ import FloatingHelpWidget from './components/FloatingHelpWidget';
 
 function PortalShell() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [guestMode, setGuestMode] = useState(false);
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('sessions'); // 'sessions' | 'workspace'
@@ -60,6 +61,22 @@ function PortalShell() {
     const res = await fetchPortalData(user);
     setData(res);
   }, [user]);
+
+  useEffect(() => {
+    if (!user || !data?.sessions?.length) return undefined;
+    const check = () => {
+      const due = collectDueSessionReminders(data.sessions, Date.now(), lang);
+      for (const r of due) {
+        notify(`${r.title} — ${r.body}`);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(r.title, { body: r.body });
+        }
+      }
+    };
+    check();
+    const timer = setInterval(check, 30000);
+    return () => clearInterval(timer);
+  }, [user, data?.sessions, lang]);
 
   useEffect(() => {
     if (user) {

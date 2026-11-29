@@ -156,9 +156,19 @@ export async function fetchPortalData(user) {
   };
 }
 
+function mirrorToSheets(body) {
+  if (!APPS_SCRIPT_URL) return;
+  fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+}
+
 export async function createTask(user, payload) {
   if (!IS_LIVE) return demoBackend.createTask(user.id, payload);
-  await addDoc(collection(db, 'tasks'), {
+  const ref = await addDoc(collection(db, 'tasks'), {
     trackId: payload.trackId,
     title: payload.title,
     description: payload.description || '',
@@ -168,6 +178,15 @@ export async function createTask(user, payload) {
     createdBy: user.id,
     createdByName: user.name,
     createdAt: serverTimestamp(),
+  });
+  mirrorToSheets({
+    action: 'syncTask',
+    id: ref.id,
+    trackId: payload.trackId,
+    title: payload.title,
+    deadline: payload.deadline,
+    links: payload.links || [],
+    createdByName: user.name,
   });
 }
 
@@ -191,7 +210,7 @@ export async function setTaskProgress(user, payload) {
 
 export async function addAnnouncement(user, payload) {
   if (!IS_LIVE) return demoBackend.addAnnouncement(user.id, payload);
-  await addDoc(collection(db, 'announcements'), {
+  const ref = await addDoc(collection(db, 'announcements'), {
     trackId: payload.trackId,
     title: payload.title,
     body: payload.body,
@@ -200,11 +219,20 @@ export async function addAnnouncement(user, payload) {
     date: new Date().toISOString().slice(0, 10),
     createdAt: serverTimestamp(),
   });
+  mirrorToSheets({
+    action: 'syncAnnouncement',
+    id: ref.id,
+    trackId: payload.trackId,
+    kind: payload.kind || 'update',
+    title: payload.title,
+    body: payload.body,
+    authorName: user.name,
+  });
 }
 
 export async function addSession(user, payload) {
   if (!IS_LIVE) return demoBackend.addSession(user.id, payload);
-  await addDoc(collection(db, 'sessions'), {
+  const ref = await addDoc(collection(db, 'sessions'), {
     trackId: payload.trackId,
     targetRoles: payload.targetRoles || ['all'],
     title: payload.title,
@@ -215,6 +243,17 @@ export async function addSession(user, payload) {
     authorId: user.id,
     authorName: user.name,
     createdAt: serverTimestamp(),
+  });
+  mirrorToSheets({
+    action: 'syncSession',
+    id: ref.id,
+    trackId: payload.trackId,
+    targetRoles: payload.targetRoles || ['all'],
+    title: payload.title,
+    date: payload.date,
+    startTime: payload.startTime || payload.time || '',
+    endTime: payload.endTime || '',
+    link: payload.link,
   });
 }
 
