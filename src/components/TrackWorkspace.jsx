@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { TRACKS } from '../config/tracks';
 import BestMembersCard from './BestMembersCard';
 import ApprovalPanel from './ApprovalPanel';
+import MaterialsCard from './MaterialsCard';
 import { safeHttpUrl } from '../utils/urlSafety';
 
 export default function TrackWorkspace({ user, track, data, actions }) {
@@ -18,7 +19,9 @@ export default function TrackWorkspace({ user, track, data, actions }) {
   const [fbForm, setFbForm] = useState({ taskId: '', studentId: '', text: '' });
 
   const tasks = data.tasks.filter((x) => x.trackId === track.id);
-  const announcements = data.announcements.filter((x) => x.trackId === track.id);
+  const announcements = data.announcements.filter(
+    (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
+  );
   const feedback = data.feedback.filter((x) => x.trackId === track.id);
   const trackMembers = data.users.filter(
     (u) => u.role === 'member' && (u.trackIds || []).includes(track.id)
@@ -387,10 +390,26 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                     </span>
                   </div>
                   <p className="text-xs text-[#6b6478] mt-0.5" dir="auto">{a.body}</p>
+                  {a.authorName && (
+                    <div className="text-[10px] font-bold text-[var(--mute)] mt-1">
+                      {a.authorName}
+                      {a.authorRole ? ` · ${a.authorRole}` : ''}
+                      {a.authorTrack ? ` · ${a.authorTrack}` : ''}
+                    </div>
+                  )}
                 </div>
               ))
             )}
           </section>
+
+          <MaterialsCard
+            user={user}
+            trackId={track.id}
+            materials={data.materials || []}
+            canEdit={true}
+            onAdd={actions.addMaterial}
+            onDelete={actions.deleteMaterial}
+          />
 
           <section className="paper-card p-5 space-y-3">
             <div className="flex items-center justify-between border-b-2 border-dashed border-[#231f2e]/20 pb-2.5">

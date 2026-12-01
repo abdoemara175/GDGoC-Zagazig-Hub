@@ -63,13 +63,22 @@ export async function fetchPortalData(user) {
   const scopedQuery = (colName) =>
     fullTrackScope ? collection(db, colName) : query(collection(db, colName), where('trackId', 'in', trackIds.slice(0, 10)));
 
-  const [tasksSnap, annSnap, sessSnap] = await Promise.all([
+  const [tasksSnap, annSnap, sessSnap, matSnap] = await Promise.all([
     getDocs(scopedQuery('tasks')),
-    getDocs(scopedQuery('announcements')),
+    getDocs(
+      fullTrackScope
+        ? collection(db, 'announcements')
+        : query(collection(db, 'announcements'), where('trackId', 'in', ['general', ...trackIds].slice(0, 10)))
+    ),
     getDocs(
       fullTrackScope
         ? collection(db, 'sessions')
         : query(collection(db, 'sessions'), where('trackId', 'in', ['general', ...trackIds].slice(0, 10)))
+    ),
+    getDocs(
+      fullTrackScope
+        ? collection(db, 'materials')
+        : query(collection(db, 'materials'), where('trackId', 'in', ['general', ...trackIds].slice(0, 10)))
     ),
   ]);
 
@@ -144,10 +153,27 @@ export async function fetchPortalData(user) {
         s.targetRoles.includes(user.role)
     );
 
+  const filterTargeted = (docs) =>
+    docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((item) => {
+        if (fullTrackScope) return true;
+        const roleOk =
+          !item.targetRoles?.length ||
+          item.targetRoles.includes('all') ||
+          item.targetRoles.includes(user.role);
+        const trackOk =
+          item.trackId === 'general' ||
+          trackIds.includes(item.trackId) ||
+          (item.targetTrackIds?.length && item.targetTrackIds.some((tid) => trackIds.includes(tid)));
+        return roleOk && trackOk;
+      });
+
   return {
     tasks: tasksSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
-    announcements: annSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    announcements: filterTargeted(annSnap.docs),
     sessions,
+    materials: filterTargeted(matSnap.docs),
     progress: progressSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
     feedback,
     bestMembers,
@@ -213,24 +239,55 @@ export async function setTaskProgress(user, payload) {
 
 export async function addAnnouncement(user, payload) {
   if (!IS_LIVE) return demoBackend.addAnnouncement(user.id, payload);
-  const ref = await addDoc(collection(db, 'announcements'), {
-    trackId: payload.trackId,
+  const docData = {
+    trackId: payload.trackId || 'general',
+    kind: payload.kind || 'update',
     title: payload.title,
     body: payload.body,
     authorId: user.id,
     authorName: user.name,
+    authorRole: user.title || user.role,
+    authorTrack: (user.trackIds || []).join(', '),
     date: new Date().toISOString().slice(0, 10),
     createdAt: serverTimestamp(),
-  });
+  };
+  if (payload.targetRoles?.length) docData.targetRoles = payload.targetRoles;
+  if (payload.targetTrackIds?.length) docData.targetTrackIds = payload.targetTrackIds;
+
+  const ref = await addDoc(collection(db, 'announcements'), docData);
   mirrorToSheets({
     action: 'syncAnnouncement',
     id: ref.id,
-    trackId: payload.trackId,
-    kind: payload.kind || 'update',
+    trackId: docData.trackId,
+    kind: docData.kind,
     title: payload.title,
     body: payload.body,
     authorName: user.name,
   });
+}
+
+export async function addMaterial(user, payload) {
+  if (!IS_LIVE) return demoBackend.addMaterial(user.id, payload);
+  const docData = {
+    trackId: payload.trackId || 'general',
+    title: String(payload.title || '').trim(),
+    category: payload.category || 'other',
+    url: String(payload.url || '').trim(),
+    notes: String(payload.notes || '').trim(),
+    authorId: user.id,
+    authorName: user.name,
+    authorRole: user.title || user.role,
+    authorTrack: (user.trackIds || []).join(', '),
+    createdAt: serverTimestamp(),
+  };
+  if (payload.targetRoles?.length) docData.targetRoles = payload.targetRoles;
+  if (payload.targetTrackIds?.length) docData.targetTrackIds = payload.targetTrackIds;
+  await addDoc(collection(db, 'materials'), docData);
+}
+
+export async function deleteMaterial(user, materialId) {
+  if (!IS_LIVE) return demoBackend.deleteMaterial(user.id, materialId);
+  await deleteDoc(doc(db, 'materials', materialId));
 }
 
 export async function addSession(user, payload) {
@@ -245,6 +302,8 @@ export async function addSession(user, payload) {
     time: payload.time || '',
     authorId: user.id,
     authorName: user.name,
+    authorRole: user.title || user.role,
+    authorTrack: (user.trackIds || []).join(', '),
     createdAt: serverTimestamp(),
   });
   mirrorToSheets({

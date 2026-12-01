@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, Megaphone, ClipboardList, Info } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import MaterialsCard from './MaterialsCard';
 
 export default function CoreTeamDashboard({ user, track, data, actions }) {
   const { t } = useLanguage();
@@ -10,7 +11,9 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
   const [annForm, setAnnForm] = useState({ title: '', body: '' });
 
   const tasks = data.tasks.filter((x) => x.trackId === track.id);
-  const announcements = data.announcements.filter((x) => x.trackId === track.id);
+  const announcements = data.announcements.filter(
+    (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
+  );
 
   const handleCreateTask = async (e) => {
     e.preventDefault();
@@ -115,7 +118,8 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
           )}
         </section>
 
-        <section className="paper-card p-5 space-y-3">
+        <div className="space-y-5">
+          <section className="paper-card p-5 space-y-3">
           <div className="flex items-center justify-between border-b-2 border-dashed border-[#231f2e]/20 pb-2.5">
             <h3 className="font-display text-lg flex items-center gap-2">
               <Megaphone className="w-5 h-5 text-[#FBBC04]" />
@@ -158,10 +162,27 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
               <div key={a.id} className="paper-card-sm p-3">
                 <div className="font-extrabold text-sm" dir="auto">{a.title}</div>
                 <p className="text-xs text-[var(--mute)]" dir="auto">{a.body}</p>
+                {a.authorName && (
+                  <div className="text-[10px] font-bold text-[var(--mute)] mt-1">
+                    {a.authorName}
+                    {a.authorRole ? ` · ${a.authorRole}` : ''}
+                    {a.authorTrack ? ` · ${a.authorTrack}` : ''}
+                  </div>
+                )}
               </div>
             ))
           )}
-        </section>
+          </section>
+
+          <MaterialsCard
+            user={user}
+            trackId={track.id}
+            materials={data.materials || []}
+            canEdit={true}
+            onAdd={actions.addMaterial}
+            onDelete={actions.deleteMaterial}
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Mail, UserPlus, Users, CheckCircle2, ClipboardList } from 'lucide-react';
+import { Download, Mail, UserPlus, Users, CheckCircle2, ClipboardList, Megaphone } from 'lucide-react';
 import { TRACKS } from '../config/tracks';
 import { getAllowedTracks } from '../utils/roleAccess';
 import { useLanguage } from '../context/LanguageContext';
@@ -20,6 +20,15 @@ export default function HighBoardDashboard({
   const { t } = useLanguage();
   const [showAddUser, setShowAddUser] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showAnnModal, setShowAnnModal] = useState(false);
+  const [annForm, setAnnForm] = useState({
+    title: '',
+    body: '',
+    kind: 'update',
+    trackId: 'general',
+    targetTrackIds: [],
+    targetRoles: ['all'],
+  });
   const [emailForm, setEmailForm] = useState({
     template: 'warning',
     to: '',
@@ -197,7 +206,125 @@ export default function HighBoardDashboard({
           <Mail className="w-4 h-4" />
           {t('sendEmail')}
         </button>
+        <button
+          type="button"
+          onClick={() => setShowAnnModal((v) => !v)}
+          className="paper-btn bg-[#EA4335] text-white px-4 py-2 text-sm flex items-center gap-2"
+        >
+          <Megaphone className="w-4 h-4" />
+          {t('addAnnouncement')}
+        </button>
       </div>
+
+      {showAnnModal && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await actions.addAnnouncement({
+              trackId: annForm.targetTrackIds.length === 1 ? annForm.targetTrackIds[0] : 'general',
+              targetTrackIds: annForm.targetTrackIds.length > 1 ? annForm.targetTrackIds : undefined,
+              targetRoles: annForm.targetRoles,
+              kind: annForm.kind,
+              title: annForm.title,
+              body: annForm.body,
+            });
+            setAnnForm({ title: '', body: '', kind: 'update', trackId: 'general', targetTrackIds: [], targetRoles: ['all'] });
+            setShowAnnModal(false);
+          }}
+          className="paper-card p-5 space-y-3"
+        >
+          <h3 className="font-display text-lg flex items-center gap-2">
+            <Megaphone className="w-5 h-5 text-[#EA4335]" />
+            {t('addAnnouncement')} (Chapter-Wide / Targeted)
+          </h3>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <input
+              required
+              placeholder={t('title')}
+              value={annForm.title}
+              onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
+              className="border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-sm font-bold"
+            />
+            <select
+              value={annForm.kind}
+              onChange={(e) => setAnnForm({ ...annForm, kind: e.target.value })}
+              className="border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-sm font-bold"
+            >
+              <option value="update">Update / News</option>
+              <option value="session_notice">Upcoming Session Notice</option>
+            </select>
+          </div>
+          <textarea
+            required
+            placeholder={t('description')}
+            value={annForm.body}
+            onChange={(e) => setAnnForm({ ...annForm, body: e.target.value })}
+            className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-sm font-semibold"
+          />
+          <div>
+            <div className="text-xs font-extrabold text-[var(--mute)] mb-1">Target Roles</div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'all', label: 'All Roles' },
+                { id: 'lead', label: 'Leads' },
+                { id: 'co_lead', label: 'Co-Leads' },
+                { id: 'core_team', label: 'Core Team' },
+                { id: 'member', label: 'Members' },
+              ].map((r) => {
+                const active = annForm.targetRoles.includes(r.id);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      if (r.id === 'all') {
+                        setAnnForm({ ...annForm, targetRoles: ['all'] });
+                      } else {
+                        const curr = annForm.targetRoles.filter((x) => x !== 'all');
+                        const next = curr.includes(r.id) ? curr.filter((x) => x !== r.id) : [...curr, r.id];
+                        setAnnForm({ ...annForm, targetRoles: next.length ? next : ['all'] });
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-xs font-extrabold border border-[var(--ink)] ${
+                      active ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper-sm)] text-[var(--ink)]'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs font-extrabold text-[var(--mute)] mb-1">Target Tracks (leave empty for All Tracks)</div>
+            <div className="flex flex-wrap gap-1.5">
+              {scopedTracks.map((tr) => {
+                const active = annForm.targetTrackIds.includes(tr.id);
+                return (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => {
+                      const next = active
+                        ? annForm.targetTrackIds.filter((id) => id !== tr.id)
+                        : [...annForm.targetTrackIds, tr.id];
+                      setAnnForm({ ...annForm, targetTrackIds: next });
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border border-[var(--ink)] ${
+                      active ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper-sm)] text-[var(--ink)]'
+                    }`}
+                  >
+                    {tr.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <button type="submit" className="paper-btn bg-[#34A853] text-white px-4 py-1.5 text-xs">
+            {t('save')}
+          </button>
+        </form>
+      )}
 
       {showEmailModal && (
         <form onSubmit={handleSendEmail} className="paper-card p-5 space-y-3">

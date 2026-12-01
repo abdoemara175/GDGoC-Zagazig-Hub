@@ -75,9 +75,12 @@ service cloud.firestore {
     // Collection: announcements
     // Document ID: {annId}
     // Fields:
-    //   - trackId: string (required, 1..60 chars, immutable)
+    //   - trackId: string (required, 'general' or trackId, 1..60 chars, immutable)
     //   - title: string (required, 1..150 chars)
     //   - body: string (required, 1..5000 chars)
+    //   - kind: string (optional, 0..40 chars)
+    //   - targetTrackIds: list<string> (optional, max 25 items)
+    //   - targetRoles: list<string> (optional, max 10 items, 'all' | 'high_board' | 'lead' | 'co_lead' | 'core_team' | 'member')
     //   - authorId: string (required, 1..128 chars, == auth.uid on create, immutable)
     //   - authorName: string (required, 1..100 chars)
     //   - createdAt: timestamp (required, immutable)
@@ -162,6 +165,20 @@ service cloud.firestore {
     //   - authorName: string (required, 1..100 chars)
     //   - createdAt: timestamp (required, == request.time on create, immutable)
     //
+    // Collection: materials
+    // Document ID: {materialId}
+    // Fields:
+    //   - trackId: string (required, 'general' or trackId, 1..60 chars, immutable)
+    //   - title: string (required, 1..150 chars, immutable)
+    //   - category: string (required, 'youtube' | 'record' | 'document' | 'other', immutable)
+    //   - url: string (required, valid http/https URL, <= 500 chars, immutable)
+    //   - notes: string (optional, 0..1000 chars, immutable)
+    //   - targetTrackIds: list<string> (optional, max 25 items, immutable)
+    //   - targetRoles: list<string> (optional, max 10 items, 'all' | 'high_board' | 'lead' | 'co_lead' | 'core_team' | 'member', immutable)
+    //   - authorId: string (required, 1..128 chars, == auth.uid on create, immutable)
+    //   - authorName: string (required, 1..100 chars, immutable)
+    //   - createdAt: timestamp (required, == request.time on create, immutable)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -235,6 +252,10 @@ service cloud.firestore {
       return trackId is string &&
         userTracks() is list &&
         trackId in userTracks();
+    }
+
+    function isTechnicalTrack(trackId) {
+      return trackId in ['ai', 'backend', 'cs50', 'cyber-security', 'flutter', 'frontend', 'robotics', 'ui-ux'];
     }
 
     function sharesTrack(targetTrackIds) {
@@ -388,7 +409,8 @@ service cloud.firestore {
 
     function isValidAnnouncement(data) {
       return hasOnlyAllowedFields([
-          'trackId', 'title', 'body', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+          'trackId', 'title', 'body', 'kind', 'targetTrackIds', 'targetRoles',
+          'authorId', 'authorName', 'authorRole', 'authorTrack', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
           'trackId', 'title', 'body', 'authorId', 'authorName', 'createdAt'
@@ -396,8 +418,17 @@ service cloud.firestore {
         validString(data.trackId, 1, 60) &&
         validString(data.title, 1, 150) &&
         validString(data.body, 1, 5000) &&
+        isValidOptionalString('kind', 0, 40) &&
+        (!('targetTrackIds' in data) || isValidList(data.targetTrackIds, 25)) &&
+        (!('targetRoles' in data) ||
+          (isValidList(data.targetRoles, 10) &&
+            data.targetRoles.hasOnly([
+              'all', 'high_board', 'lead', 'co_lead', 'core_team', 'member'
+            ]))) &&
         validString(data.authorId, 1, 128) &&
         validString(data.authorName, 1, 100) &&
+        isValidOptionalString('authorRole', 0, 100) &&
+        isValidOptionalString('authorTrack', 0, 100) &&
         data.createdAt is timestamp &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -406,7 +437,7 @@ service cloud.firestore {
       return hasOnlyAllowedFields([
           'trackId', 'title', 'link', 'extraLinks', 'date', 'time',
           'targetTrackIds', 'targetRoles',
-          'authorId', 'authorName', 'createdAt', 'updatedAt'
+          'authorId', 'authorName', 'authorRole', 'authorTrack', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
           'trackId', 'title', 'link', 'date', 'time',
@@ -429,6 +460,8 @@ service cloud.firestore {
             ]))) &&
         validString(data.authorId, 1, 128) &&
         validString(data.authorName, 1, 100) &&
+        isValidOptionalString('authorRole', 0, 100) &&
+        isValidOptionalString('authorTrack', 0, 100) &&
         data.createdAt is timestamp &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -526,6 +559,34 @@ service cloud.firestore {
         data.active is bool &&
         validString(data.authorId, 1, 128) &&
         validString(data.authorName, 1, 100) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMaterial(data) {
+      return hasOnlyAllowedFields([
+          'trackId', 'title', 'category', 'url', 'notes',
+          'targetTrackIds', 'targetRoles',
+          'authorId', 'authorName', 'authorRole', 'authorTrack', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'trackId', 'title', 'category', 'url',
+          'authorId', 'authorName', 'createdAt'
+        ]) &&
+        validString(data.trackId, 1, 60) &&
+        validString(data.title, 1, 150) &&
+        data.category in ['youtube', 'record', 'document', 'other'] &&
+        isValidUrl(data.url) &&
+        isValidOptionalString('notes', 0, 1000) &&
+        (!('targetTrackIds' in data) || isValidList(data.targetTrackIds, 25)) &&
+        (!('targetRoles' in data) ||
+          (isValidList(data.targetRoles, 10) &&
+            data.targetRoles.hasOnly([
+              'all', 'high_board', 'lead', 'co_lead', 'core_team', 'member'
+            ]))) &&
+        validString(data.authorId, 1, 128) &&
+        validString(data.authorName, 1, 100) &&
+        isValidOptionalString('authorRole', 0, 100) &&
+        isValidOptionalString('authorTrack', 0, 100) &&
         data.createdAt is timestamp;
     }
 
@@ -703,12 +764,22 @@ service cloud.firestore {
         hrCoreCoversTrack(resource.data.trackId);
     }
 
-    // Announcements: Track-scoped (plus 'general' readable by all active users, managed by High Board).
+    // Announcements: Track-scoped (plus 'general' or targeted announcements readable by
+    // matching active users, managed by High Board; track announcements managed by
+    // High Board, Lead/Co-Lead, HR Core Team on covered tracks, or authoring Core Team).
     match /announcements/{annId} {
       allow read: if isHighBoard() ||
         (isActiveUser() &&
-          (resource.data.trackId == 'general' || hasTrack(resource.data.trackId))) ||
-        hrCoreCoversTrack(resource.data.trackId);
+          (resource.data.trackId == 'general' ||
+            hasTrack(resource.data.trackId) ||
+            hrCoreCoversTrack(resource.data.trackId) ||
+            (resource.data.keys().hasAny(['targetTrackIds']) &&
+              (sharesTrack(resource.data.targetTrackIds) ||
+                hrCoreCoversAnyTrack(resource.data.targetTrackIds)))) &&
+          (!resource.data.keys().hasAny(['targetRoles']) ||
+            (resource.data.targetRoles is list &&
+              ('all' in resource.data.targetRoles ||
+                userRole() in resource.data.targetRoles))));
 
       allow create: if isValidAnnouncement(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
@@ -753,8 +824,11 @@ service cloud.firestore {
       allow create: if isValidSession(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
         (isHighBoard() ||
-          ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)) ||
-          hrCoreCoversTrack(request.resource.data.trackId));
+          (isLeadOrCoLead() && hasTrack(request.resource.data.trackId)) ||
+          hrCoreCoversTrack(request.resource.data.trackId) ||
+          (isCoreTeam() &&
+            isTechnicalTrack(request.resource.data.trackId) &&
+            hasTrack(request.resource.data.trackId)));
 
       allow update: if isValidSession(request.resource.data) &&
         areImmutableFieldsUnchanged(['authorId', 'createdAt', 'trackId']) &&
@@ -865,6 +939,41 @@ service cloud.firestore {
         areImmutableFieldsUnchanged(['authorId', 'createdAt']);
 
       allow delete: if canManageEvents();
+    }
+
+    // Materials: Track References & Materials; readable by High Board or matching active
+    // users (supports 'general', trackId, targetTrackIds, HR Core Team coverage, and targetRoles);
+    // creatable and deletable by High Board, track Leads/Co-Leads, or covering HR Core Team;
+    // immutable (no updates).
+    match /materials/{materialId} {
+      allow read: if isHighBoard() ||
+        (isActiveUser() &&
+          (resource.data.trackId == 'general' ||
+            hasTrack(resource.data.trackId) ||
+            hrCoreCoversTrack(resource.data.trackId) ||
+            (resource.data.keys().hasAny(['targetTrackIds']) &&
+              (sharesTrack(resource.data.targetTrackIds) ||
+                hrCoreCoversAnyTrack(resource.data.targetTrackIds)))) &&
+          (!resource.data.keys().hasAny(['targetRoles']) ||
+            (resource.data.targetRoles is list &&
+              ('all' in resource.data.targetRoles ||
+                userRole() in resource.data.targetRoles))));
+
+      allow create: if isValidMaterial(request.resource.data) &&
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
+        (isHighBoard() ||
+          (isLeadOrCoLead() && hasTrack(request.resource.data.trackId)) ||
+          hrCoreCoversTrack(request.resource.data.trackId) ||
+          (isCoreTeam() &&
+            isTechnicalTrack(request.resource.data.trackId) &&
+            hasTrack(request.resource.data.trackId)));
+
+      allow update: if false;
+
+      allow delete: if isHighBoard() ||
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId);
     }
 
     // Default deny everything else

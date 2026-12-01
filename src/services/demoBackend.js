@@ -429,19 +429,63 @@ export class DemoBackend {
     this.save(db);
   }
 
-  addAnnouncement(uid, { trackId, title, body }) {
+  addAnnouncement(uid, { trackId, title, body, kind = 'update', targetRoles = ['all'], targetTrackIds }) {
     const db = this.load();
     const user = this._requireUser(db, uid);
-    if (user.role === 'member' || !this._canAccessTrack(user, trackId)) throw new Error('FORBIDDEN');
+    if (user.role === 'member') throw new Error('FORBIDDEN');
+    if (trackId === 'general' && user.role !== 'high_board') throw new Error('FORBIDDEN');
+    if (trackId !== 'general' && !this._canAccessTrack(user, trackId)) throw new Error('FORBIDDEN');
     db.announcements.unshift({
       id: 'a_' + Math.random().toString(36).slice(2, 9),
       trackId,
+      kind,
+      targetRoles,
+      ...(targetTrackIds?.length ? { targetTrackIds } : {}),
       title,
       body,
       authorId: user.id,
       authorName: user.name,
+      authorRole: user.title || user.role,
+      authorTrack: (user.trackIds || []).join(', '),
       date: iso(0),
     });
+    this.save(db);
+  }
+
+  addMaterial(uid, { trackId, title, category = 'other', url, notes = '', targetRoles = ['all'], targetTrackIds }) {
+    const db = this.load();
+    const user = this._requireUser(db, uid);
+    if (user.role === 'member') throw new Error('FORBIDDEN');
+    if (trackId === 'general' && user.role !== 'high_board') throw new Error('FORBIDDEN');
+    if (trackId !== 'general' && !this._canAccessTrack(user, trackId)) throw new Error('FORBIDDEN');
+    db.materials = db.materials || [];
+    db.materials.unshift({
+      id: 'm_' + Math.random().toString(36).slice(2, 9),
+      trackId,
+      title,
+      category,
+      url,
+      notes,
+      targetRoles,
+      ...(targetTrackIds?.length ? { targetTrackIds } : {}),
+      authorId: user.id,
+      authorName: user.name,
+      authorRole: user.title || user.role,
+      authorTrack: (user.trackIds || []).join(', '),
+    });
+    this.save(db);
+  }
+
+  deleteMaterial(uid, materialId) {
+    const db = this.load();
+    const user = this._requireUser(db, uid);
+    db.materials = db.materials || [];
+    const target = db.materials.find((m) => m.id === materialId);
+    if (!target) return;
+    if (user.role === 'member' || (user.role === 'core_team' && target.authorId !== user.id)) {
+      throw new Error('FORBIDDEN');
+    }
+    db.materials = db.materials.filter((m) => m.id !== materialId);
     this.save(db);
   }
 

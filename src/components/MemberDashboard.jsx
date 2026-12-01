@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ClipboardList, MessageSquare, Megaphone, ExternalLink, AlertTriangle, Upload, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { safeHttpUrl } from '../utils/urlSafety';
+import MaterialsCard from './MaterialsCard';
 
 const STATUSES = ['To do', 'In progress', 'Done'];
 const SAFE_EXT_RE = /\.(png|jpe?g|webp|pdf|zip|txt|md)$/i;
@@ -22,7 +23,9 @@ export default function MemberDashboard({ user, track, data, actions }) {
   const [subErrors, setSubErrors] = useState({});
 
   const tasks = data.tasks.filter((x) => x.trackId === track.id);
-  const announcements = data.announcements.filter((x) => x.trackId === track.id);
+  const announcements = data.announcements.filter(
+    (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
+  );
   const myFeedback = data.feedback.filter((f) => f.trackId === track.id && f.studentId === user.id);
 
   const getProgress = (taskId) =>
@@ -217,10 +220,24 @@ export default function MemberDashboard({ user, track, data, actions }) {
                 <div key={a.id} className="paper-card-sm p-3">
                   <div className="font-extrabold text-sm">{a.title}</div>
                   <p className="text-xs text-[var(--mute)]" dir="auto">{a.body}</p>
+                  {a.authorName && (
+                    <div className="text-[10px] font-bold text-[var(--mute)] mt-1">
+                      {a.authorName}
+                      {a.authorRole ? ` · ${a.authorRole}` : ''}
+                      {a.authorTrack ? ` · ${a.authorTrack}` : ''}
+                    </div>
+                  )}
                 </div>
               ))}
             </section>
           )}
+
+          <MaterialsCard
+            user={user}
+            trackId={track.id}
+            materials={data.materials || []}
+            canEdit={false}
+          />
 
           <section className="paper-card p-5 space-y-3">
             <h3 className="font-display text-lg flex items-center gap-2">

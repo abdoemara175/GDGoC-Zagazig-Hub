@@ -3,6 +3,7 @@ import { Video, Calendar, Clock, Plus, ExternalLink, Star, CheckCircle2 } from '
 import { useLanguage } from '../context/LanguageContext';
 import { TRACK_MAP } from '../config/tracks';
 import { safeHttpUrl } from '../utils/urlSafety';
+import { isManagerialCoreAsMember } from '../utils/roleAccess';
 
 const ROLE_OPTIONS = [
   { id: 'lead', label: 'Lead' },
@@ -67,7 +68,7 @@ export default function SessionsTab({
     targetRoles: defaultRoles,
   });
 
-  const canAdd = user.role !== 'member';
+  const canAdd = user.role !== 'member' && !isManagerialCoreAsMember(user);
   const isBoard = user.role === 'high_board';
   const generalSessions = sessions.filter((s) => s.trackId === 'general');
   const trackSessions = sessions.filter((s) => s.trackId !== 'general');
@@ -130,6 +131,13 @@ export default function SessionsTab({
               </span>
             )}
           </div>
+          {s.authorName && (
+            <div className="text-[11px] font-bold text-[var(--mute)] mt-1">
+              {s.authorName}
+              {s.authorRole ? ` · ${s.authorRole}` : ''}
+              {s.authorTrack ? ` · ${s.authorTrack}` : ''}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
