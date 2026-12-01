@@ -21,6 +21,7 @@ import {
 import { auth, db, EMAIL_DOMAIN, IS_LIVE, getSecondaryAuth, APPS_SCRIPT_URL } from '../config/firebase';
 import { demoBackend, generateDefaultPassword } from './demoBackend';
 import { TRACKS } from '../config/tracks';
+import { isHrCoreTeam, isManagerialCoreAsMember } from '../utils/roleAccess';
 
 export async function loginUser(usernameOrEmail, password) {
   if (!IS_LIVE) {
@@ -52,41 +53,43 @@ export async function fetchPortalData(user) {
     return demoBackend.getAll(user.id);
   }
   const isBoard = user.role === 'high_board';
-  const isLead = ['high_board', 'lead', 'co_lead'].includes(user.role);
+  const isHrCore = isHrCoreTeam(user);
+  const isLead = ['high_board', 'lead', 'co_lead'].includes(user.role) || isHrCore;
+  const asMember = user.role === 'member' || isManagerialCoreAsMember(user);
+  const hrCoreUnscoped = isHrCore && (user.trackIds || []).filter((t) => t !== 'hr').length === 0;
+  const fullTrackScope = isBoard || hrCoreUnscoped;
   const trackIds = user.trackIds?.length ? user.trackIds : ['__none__'];
 
   const scopedQuery = (colName) =>
-    isBoard ? collection(db, colName) : query(collection(db, colName), where('trackId', 'in', trackIds.slice(0, 10)));
+    fullTrackScope ? collection(db, colName) : query(collection(db, colName), where('trackId', 'in', trackIds.slice(0, 10)));
 
   const [tasksSnap, annSnap, sessSnap] = await Promise.all([
     getDocs(scopedQuery('tasks')),
     getDocs(scopedQuery('announcements')),
     getDocs(
-      isBoard
+      fullTrackScope
         ? collection(db, 'sessions')
         : query(collection(db, 'sessions'), where('trackId', 'in', ['general', ...trackIds].slice(0, 10)))
     ),
   ]);
 
-  const progressQ =
-    user.role === 'member'
-      ? query(collection(db, 'progress'), where('studentId', '==', user.id))
-      : scopedQuery('progress');
+  const progressQ = asMember
+    ? query(collection(db, 'progress'), where('studentId', '==', user.id))
+    : scopedQuery('progress');
   const progressSnap = await getDocs(progressQ);
 
   let feedback = [];
-  if (user.role !== 'core_team') {
-    const fbQ =
-      user.role === 'member'
-        ? query(collection(db, 'feedback'), where('studentId', '==', user.id))
-        : scopedQuery('feedback');
+  if (user.role !== 'core_team' || isHrCore) {
+    const fbQ = asMember
+      ? query(collection(db, 'feedback'), where('studentId', '==', user.id))
+      : scopedQuery('feedback');
     const fbSnap = await getDocs(fbQ);
     feedback = fbSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   }
 
   const bestMembers = {};
   if (isLead) {
-    const targetTracks = isBoard ? TRACKS.map((t) => t.id) : trackIds;
+    const targetTracks = fullTrackScope ? TRACKS.map((t) => t.id) : trackIds;
     await Promise.all(
       targetTracks.map(async (tid) => {
         const bmSnap = await getDoc(doc(db, 'tracks', tid, 'private', 'bestMembers'));
@@ -96,10 +99,10 @@ export async function fetchPortalData(user) {
   }
 
   let users = [];
-  if (isBoard) {
+  if (fullTrackScope) {
     const uSnap = await getDocs(collection(db, 'users'));
     users = uSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } else if (user.role !== 'member') {
+  } else if (!asMember) {
     const uSnap = await getDocs(
       query(collection(db, 'users'), where('trackIds', 'array-contains-any', trackIds.slice(0, 10)))
     );
@@ -363,6 +366,12 @@ export async function provisionUser(adminUser, payload) {
 export async function toggleUserActive(actorUser, targetUserId, active) {
   if (!IS_LIVE) return demoBackend.toggleUserActive(actorUser.id, targetUserId, active);
   await updateDoc(doc(db, 'users', targetUserId), { active: Boolean(active) });
+}
+
+export async function updateUserTracks(actorUser, targetUserId, trackIds) {
+  if (!IS_LIVE) return demoBackend.updateUserTracks(actorUser.id, targetUserId, trackIds);
+  const clean = Array.from(new Set((trackIds || []).map((t) => String(t).trim()).filter(Boolean)));
+  await updateDoc(doc(db, 'users', targetUserId), { trackIds: clean });
 }
 
 export async function updateOwnCredentials(user, { newUsername, newPassword }) {

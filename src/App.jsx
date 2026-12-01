@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { TRACKS } from './config/tracks';
+import { getAllowedTracks, isHrCoreTeam, isManagerialCoreAsMember } from './utils/roleAccess';
 import { IS_LIVE } from './config/firebase';
 import {
   fetchPortalData,
@@ -14,6 +15,7 @@ import {
   saveBestMembers,
   provisionUser,
   toggleUserActive,
+  updateUserTracks,
   createSupportTicket,
   resolveSupportTicket,
   addSessionFeedback,
@@ -90,16 +92,16 @@ function PortalShell() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="min-h-screen flex flex-col overflow-x-hidden">
         <EventBanner user={null} events={publicEvents} />
-        <div className="flex-1">
+        <div className="flex-1 flex flex-col">
           {guestMode ? (
             <GuestPage onBackToLogin={() => setGuestMode(false)} />
           ) : (
             <LoginPage onEnterGuest={() => setGuestMode(true)} />
           )}
         </div>
-        <Footer />
+        {guestMode && <Footer />}
       </div>
     );
   }
@@ -112,10 +114,7 @@ function PortalShell() {
     );
   }
 
-  const allowedTracks =
-    user.role === 'high_board'
-      ? TRACKS
-      : TRACKS.filter((tr) => (user.trackIds || []).includes(tr.id));
+  const allowedTracks = getAllowedTracks(user);
 
   const activeTrack =
     allowedTracks.find((tr) => tr.id === selectedTrackId) || allowedTracks[0] || TRACKS[0];
@@ -130,6 +129,7 @@ function PortalShell() {
     saveBestMembers: async (tid, p) => { await saveBestMembers(user, tid, p); await refresh(); notify('Best Members updated'); },
     createUser: async (p) => { const r = await provisionUser(user, p); await refresh(); notify('User provisioned'); return r; },
     toggleUserActive: async (id, active) => { await toggleUserActive(user, id, active); await refresh(); notify('Account status updated'); },
+    updateUserTracks: async (id, trackIds) => { await updateUserTracks(user, id, trackIds); await refresh(); notify('Tracks updated'); },
     createTicket: async (p) => { await createSupportTicket(user, p); await refresh(); notify('Ticket sent to High Board & HR'); },
     resolveTicket: async (id, reply) => { await resolveSupportTicket(user, id, reply); await refresh(); notify('Ticket marked Done'); },
     rateSession: async (p) => { await addSessionFeedback(user, p); await refresh(); notify('Evaluation submitted'); },
@@ -139,22 +139,21 @@ function PortalShell() {
   };
 
   return (
-    <div className="min-h-screen p-4 sm:p-6 max-w-7xl mx-auto pb-24">
-      <div className="-mx-4 sm:-mx-6 -mt-4 sm:-mt-6 mb-4">
-        <EventBanner
-          user={user}
-          events={data.events || publicEvents}
-          onCreateEvent={actions.createEvent}
-          onDeleteEvent={actions.deleteEvent}
-        />
-      </div>
-      <Navbar
-        onUpdateCredentials={async (creds) => {
-          await updateOwnCredentials(user, creds);
-          await refresh();
-          notify('Credentials updated');
-        }}
+    <div className="min-h-screen flex flex-col overflow-x-hidden">
+      <EventBanner
+        user={user}
+        events={data.events || publicEvents}
+        onCreateEvent={actions.createEvent}
+        onDeleteEvent={actions.deleteEvent}
       />
+      <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 pb-20 sm:pb-10">
+        <Navbar
+          onUpdateCredentials={async (creds) => {
+            await updateOwnCredentials(user, creds);
+            await refresh();
+            notify('Credentials updated');
+          }}
+        />
 
       {/* Top Navigation Tabs: Sessions first, then Track/Overview */}
       <div className="flex flex-wrap gap-2.5 mb-6">
@@ -214,8 +213,10 @@ function PortalShell() {
           onSelectTrack={setSelectedTrackId}
           actions={actions}
         />
-      ) : user.role === 'lead' || user.role === 'co_lead' ? (
+      ) : user.role === 'lead' || user.role === 'co_lead' || isHrCoreTeam(user) ? (
         <TrackWorkspace user={user} track={activeTrack} data={data} actions={actions} />
+      ) : isManagerialCoreAsMember(user) ? (
+        <MemberDashboard user={user} track={activeTrack} data={data} actions={actions} />
       ) : user.role === 'core_team' ? (
         <CoreTeamDashboard user={user} track={activeTrack} data={data} actions={actions} />
       ) : (
@@ -237,6 +238,7 @@ function PortalShell() {
           {toastMsg}
         </div>
       )}
+      </main>
       <Footer />
     </div>
   );

@@ -206,6 +206,27 @@ service cloud.firestore {
       return isActiveUser() && userRole() == 'core_team';
     }
 
+    function isHrCoreTeam() {
+      return isActiveUser() &&
+        userRole() == 'core_team' &&
+        userDoc().data.trackIds is list &&
+        'hr' in userDoc().data.trackIds;
+    }
+
+    function hrCoreCoversTrack(trackId) {
+      return trackId is string &&
+        trackId.size() > 0 &&
+        trackId != 'general' &&
+        isHrCoreTeam() &&
+        (userDoc().data.trackIds.size() <= 1 || trackId in userDoc().data.trackIds);
+    }
+
+    function hrCoreCoversAnyTrack(targetTrackIds) {
+      return targetTrackIds is list &&
+        isHrCoreTeam() &&
+        (userDoc().data.trackIds.size() <= 1 || userTracks().hasAny(targetTrackIds));
+    }
+
     function isMember() {
       return isActiveUser() && userRole() == 'member';
     }
@@ -514,12 +535,15 @@ service cloud.firestore {
 
     // Users: High Board manages all accounts (except Chapter Lead, who can only be
     // updated/deleted by themselves); Leads can toggle active status for
-    // core_team/member in their shared tracks; Leads/Co-Leads read track rosters;
+    // core_team/member in their shared tracks; HR Leads/Co-Leads can update
+    // trackIds on HR core_team users; Leads/Co-Leads read track rosters;
+    // HR Core Team reads rosters for tracks they cover;
     // Core Team & Members read only their own profile.
     match /users/{uid} {
       allow read: if isHighBoard() ||
         (isActiveUser() && isOwner(uid)) ||
-        (isLeadOrCoLead() && sharesTrack(resource.data.trackIds));
+        (isLeadOrCoLead() && sharesTrack(resource.data.trackIds)) ||
+        hrCoreCoversAnyTrack(resource.data.trackIds);
 
       allow create: if isValidUser(request.resource.data) &&
         request.resource.data.createdAt == request.time &&
@@ -548,68 +572,84 @@ service cloud.firestore {
             userRole() == 'lead' &&
             resource.data.role in ['core_team', 'member'] &&
             sharesTrack(resource.data.trackIds) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']))
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])) ||
+          (isLeadOrCoLead() &&
+            hasTrack('hr') &&
+            resource.data.role == 'core_team' &&
+            resource.data.trackIds is list &&
+            'hr' in resource.data.trackIds &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trackIds']))
         );
 
       allow delete: if isHighBoard() &&
         (resource.data.get('title', '') != 'Chapter Lead' || request.auth.uid == uid);
     }
 
-    // Tracks: Readable by High Board and assigned track users; writable only by High Board.
+    // Tracks: Readable by High Board and assigned track users (or HR Core Team); writable only by High Board.
     match /tracks/{trackId} {
       allow read: if isHighBoard() ||
-        (isActiveUser() && hasTrack(trackId));
+        (isActiveUser() && hasTrack(trackId)) ||
+        hrCoreCoversTrack(trackId);
 
       allow create, update: if isHighBoard() && isValidTrack(request.resource.data);
 
       allow delete: if isHighBoard();
 
-      // Private Best Members spotlight: strictly High Board & track Lead/Co-Lead only.
-      // Zero access for core_team and member.
+      // Private Best Members spotlight: strictly High Board, track Lead/Co-Lead,
+      // and HR Core Team covering the track. Zero access for non-HR core_team and member.
       match /private/bestMembers {
         allow read: if isHighBoard() ||
-          (isLeadOrCoLead() && hasTrack(trackId));
+          (isLeadOrCoLead() && hasTrack(trackId)) ||
+          hrCoreCoversTrack(trackId);
 
         allow create, update: if (isHighBoard() ||
-            (isLeadOrCoLead() && hasTrack(trackId))) &&
+            (isLeadOrCoLead() && hasTrack(trackId)) ||
+            hrCoreCoversTrack(trackId)) &&
           isValidBestMembers(request.resource.data);
 
         allow delete: if isHighBoard() ||
-          (isLeadOrCoLead() && hasTrack(trackId));
+          (isLeadOrCoLead() && hasTrack(trackId)) ||
+          hrCoreCoversTrack(trackId);
       }
     }
 
-    // Tasks: Track-scoped CRUD. Core Team can only update/delete their own authored tasks.
+    // Tasks: Track-scoped CRUD. Non-HR Core Team can only update/delete their own authored tasks;
+    // HR Core Team has Lead-level access on tracks they cover.
     match /tasks/{taskId} {
       allow read: if isHighBoard() ||
-        (isActiveUser() && hasTrack(resource.data.trackId));
+        (isActiveUser() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId);
 
       allow create: if isValidTask(request.resource.data) &&
         request.resource.data.createdBy == request.auth.uid &&
         (isHighBoard() ||
-          ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)));
+          ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)) ||
+          hrCoreCoversTrack(request.resource.data.trackId));
 
       allow update: if isValidTask(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdBy', 'createdAt', 'trackId']) &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+          hrCoreCoversTrack(resource.data.trackId) ||
           (isCoreTeam() &&
             hasTrack(resource.data.trackId) &&
             resource.data.createdBy == request.auth.uid));
 
       allow delete: if isHighBoard() ||
         (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
         (isCoreTeam() &&
           hasTrack(resource.data.trackId) &&
           resource.data.createdBy == request.auth.uid);
     }
 
     // Progress: Members read/write only their own progress in their tracks.
-    // Leads/Co-Leads read and can update status in their tracks.
-    // Core Team has zero access.
+    // Leads/Co-Leads and HR Core Team (on covered tracks) read and can update status.
+    // Non-HR Core Team has zero access.
     match /progress/{progressId} {
       allow read: if isHighBoard() ||
         (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
         (isMember() &&
           resource.data.studentId == request.auth.uid &&
           hasTrack(resource.data.trackId));
@@ -627,6 +667,7 @@ service cloud.firestore {
         areImmutableFieldsUnchanged(['taskId', 'trackId', 'studentId']) &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+          hrCoreCoversTrack(resource.data.trackId) ||
           (isMember() &&
             resource.data.studentId == request.auth.uid &&
             hasTrack(resource.data.trackId)));
@@ -634,11 +675,12 @@ service cloud.firestore {
       allow delete: if isHighBoard();
     }
 
-    // Feedback: High Board & track Leads/Co-Leads manage; Members read only their own.
-    // Core Team has ZERO read or write access.
+    // Feedback: High Board, track Leads/Co-Leads, and HR Core Team (on covered tracks) manage;
+    // Members read only their own. Non-HR Core Team has ZERO read or write access.
     match /feedback/{feedbackId} {
       allow read: if isHighBoard() ||
         (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
         (isMember() &&
           resource.data.studentId == request.auth.uid &&
           hasTrack(resource.data.trackId));
@@ -647,53 +689,62 @@ service cloud.firestore {
         request.resource.data.authorId == request.auth.uid &&
         request.resource.data.createdAt == request.time &&
         (isHighBoard() ||
-          (isLeadOrCoLead() && hasTrack(request.resource.data.trackId)));
+          (isLeadOrCoLead() && hasTrack(request.resource.data.trackId)) ||
+          hrCoreCoversTrack(request.resource.data.trackId));
 
       allow update: if isValidFeedback(request.resource.data) &&
         areImmutableFieldsUnchanged(['authorId', 'createdAt', 'trackId', 'taskId', 'studentId']) &&
         (isHighBoard() ||
-          (isLeadOrCoLead() && hasTrack(resource.data.trackId)));
+          (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+          hrCoreCoversTrack(resource.data.trackId));
 
       allow delete: if isHighBoard() ||
-        (isLeadOrCoLead() && hasTrack(resource.data.trackId));
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId);
     }
 
     // Announcements: Track-scoped (plus 'general' readable by all active users, managed by High Board).
     match /announcements/{annId} {
       allow read: if isHighBoard() ||
         (isActiveUser() &&
-          (resource.data.trackId == 'general' || hasTrack(resource.data.trackId)));
+          (resource.data.trackId == 'general' || hasTrack(resource.data.trackId))) ||
+        hrCoreCoversTrack(resource.data.trackId);
 
       allow create: if isValidAnnouncement(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
         (isHighBoard() ||
-          ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)));
+          ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)) ||
+          hrCoreCoversTrack(request.resource.data.trackId));
 
       allow update: if isValidAnnouncement(request.resource.data) &&
         areImmutableFieldsUnchanged(['authorId', 'createdAt', 'trackId']) &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+          hrCoreCoversTrack(resource.data.trackId) ||
           (isCoreTeam() &&
             hasTrack(resource.data.trackId) &&
             resource.data.authorId == request.auth.uid));
 
       allow delete: if isHighBoard() ||
         (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
         (isCoreTeam() &&
           hasTrack(resource.data.trackId) &&
           resource.data.authorId == request.auth.uid);
     }
 
     // Sessions: 'general' sessions readable by all active users and managed by High Board;
-    // track sessions managed by High Board, Lead/Co-Lead, or authoring Core Team.
-    // Supports optional targetTrackIds and targetRoles filtering on read.
+    // track sessions managed by High Board, Lead/Co-Lead, HR Core Team (on covered tracks),
+    // or authoring Core Team. Supports optional targetTrackIds and targetRoles filtering on read.
     match /sessions/{sessionId} {
       allow read: if isHighBoard() ||
         (isActiveUser() &&
           (resource.data.trackId == 'general' ||
             hasTrack(resource.data.trackId) ||
+            hrCoreCoversTrack(resource.data.trackId) ||
             (resource.data.keys().hasAny(['targetTrackIds']) &&
-              sharesTrack(resource.data.targetTrackIds))) &&
+              (sharesTrack(resource.data.targetTrackIds) ||
+                hrCoreCoversAnyTrack(resource.data.targetTrackIds)))) &&
           (!resource.data.keys().hasAny(['targetRoles']) ||
             (resource.data.targetRoles is list &&
               ('all' in resource.data.targetRoles ||
@@ -702,18 +753,21 @@ service cloud.firestore {
       allow create: if isValidSession(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
         (isHighBoard() ||
-          ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)));
+          ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)) ||
+          hrCoreCoversTrack(request.resource.data.trackId));
 
       allow update: if isValidSession(request.resource.data) &&
         areImmutableFieldsUnchanged(['authorId', 'createdAt', 'trackId']) &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+          hrCoreCoversTrack(resource.data.trackId) ||
           (isCoreTeam() &&
             hasTrack(resource.data.trackId) &&
             resource.data.authorId == request.auth.uid));
 
       allow delete: if isHighBoard() ||
         (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
         (isCoreTeam() &&
           hasTrack(resource.data.trackId) &&
           resource.data.authorId == request.auth.uid);

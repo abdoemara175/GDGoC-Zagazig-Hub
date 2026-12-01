@@ -590,6 +590,19 @@ export class DemoBackend {
     this.save(db);
   }
 
+  updateUserTracks(uid, targetUserId, trackIds) {
+    const db = this.load();
+    const actor = this._requireUser(db, uid);
+    const target = db.users.find((u) => u.id === targetUserId);
+    if (!target) throw new Error('USER_NOT_FOUND');
+    const isHrLead = ['lead', 'co_lead'].includes(actor.role) && (actor.trackIds || []).includes('hr');
+    if (actor.role !== 'high_board' && !(isHrLead && target.role === 'core_team' && (target.trackIds || []).includes('hr'))) {
+      throw new Error('FORBIDDEN');
+    }
+    target.trackIds = Array.from(new Set((trackIds || []).map((t) => String(t).trim()).filter(Boolean)));
+    this.save(db);
+  }
+
   updateOwnCredentials(uid, { newUsername, newPassword }) {
     const db = this.load();
     const user = this._requireUser(db, uid);

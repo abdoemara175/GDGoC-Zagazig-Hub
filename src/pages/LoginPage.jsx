@@ -54,13 +54,13 @@ export default function LoginPage({ onEnterGuest }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="flex-1 min-h-[calc(100vh-3rem)] flex flex-col items-center justify-center p-4 pt-14 sm:pt-4 relative overflow-hidden">
       {/* Static Season 5 GDG & 17-Track Development Background */}
-      <div aria-hidden="true" className="fixed inset-0 pointer-events-none">
-        <div className="fixed top-0 left-0 w-40 h-40 bg-[#EA4335] opacity-90 -translate-x-14 -translate-y-14 rotate-12 border-2 border-[#231f2e]" />
-        <div className="fixed top-0 right-0 w-36 h-36 bg-[#FBBC04] opacity-90 translate-x-12 -translate-y-10 -rotate-12 border-2 border-[#231f2e]" />
-        <div className="fixed bottom-0 left-0 w-40 h-40 bg-[#34A853] opacity-90 -translate-x-12 translate-y-14 -rotate-6 border-2 border-[#231f2e]" />
-        <div className="fixed bottom-0 right-0 w-44 h-44 bg-[#4285F4] opacity-90 translate-x-14 translate-y-14 rotate-12 border-2 border-[#231f2e]" />
+      <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-0 w-28 h-28 sm:w-40 sm:h-40 bg-[#EA4335] opacity-90 -translate-x-12 -translate-y-12 rotate-12 border-2 border-[#231f2e]" />
+        <div className="absolute top-0 right-0 w-24 h-24 sm:w-36 sm:h-36 bg-[#FBBC04] opacity-90 translate-x-10 -translate-y-10 -rotate-12 border-2 border-[#231f2e]" />
+        <div className="absolute bottom-0 left-0 w-28 h-28 sm:w-40 sm:h-40 bg-[#34A853] opacity-90 -translate-x-12 translate-y-12 -rotate-6 border-2 border-[#231f2e]" />
+        <div className="absolute bottom-0 right-0 w-32 h-32 sm:w-44 sm:h-44 bg-[#4285F4] opacity-90 translate-x-12 translate-y-12 rotate-12 border-2 border-[#231f2e]" />
 
         {/* Paper-craft tech icon stickers (no watermark logo or track text) */}
         <div className="hidden md:flex fixed top-[18%] start-12 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center -rotate-12 opacity-65">
@@ -97,8 +97,8 @@ export default function LoginPage({ onEnterGuest }) {
         </div>
       </div>
 
-      {/* Top-end corner Settings button (auto-flips LTR/RTL) */}
-      <div className="fixed top-4 end-4 z-30">
+      {/* Top-end corner Settings button (auto-flips LTR/RTL, stays inside LoginPage frame) */}
+      <div className="absolute top-3 end-3 sm:top-4 sm:end-4 z-30">
         <button
           type="button"
           onClick={() => setSettingsOpen((v) => !v)}
@@ -131,7 +131,29 @@ export default function LoginPage({ onEnterGuest }) {
         )}
       </div>
 
-      <div className="paper-card w-full max-w-md p-7 relative z-10">
+      {/* Mobile-friendly tech icon strip inside phone viewport */}
+      <div aria-hidden="true" className="flex md:hidden items-center justify-center gap-2.5 mb-3 relative z-10 flex-wrap max-w-md">
+        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center -rotate-6">
+          <Laptop className="w-4 h-4 text-[#34A853]" />
+        </div>
+        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center rotate-6">
+          <Code2 className="w-4 h-4 text-[#4285F4]" />
+        </div>
+        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center -rotate-3">
+          <Cpu className="w-4 h-4 text-[#FBBC04]" />
+        </div>
+        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center rotate-6">
+          <ShieldCheck className="w-4 h-4 text-[#EA4335]" />
+        </div>
+        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center -rotate-6">
+          <Terminal className="w-4 h-4 text-[#34A853]" />
+        </div>
+        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center rotate-3">
+          <Smartphone className="w-4 h-4 text-[#4285F4]" />
+        </div>
+      </div>
+
+      <div className="paper-card w-full max-w-md p-6 sm:p-7 relative z-10">
         <div className="flex items-center gap-3 mb-5">
           {/* Circular GDG Zagazig Profile Logo */}
           <img

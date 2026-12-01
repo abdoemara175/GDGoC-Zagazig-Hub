@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Plus, Trash2, Megaphone, MessageSquare, ClipboardList, ExternalLink } from 'lucide-react';
+import { Plus, Trash2, Megaphone, MessageSquare, ClipboardList, ExternalLink, Users } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { TRACKS } from '../config/tracks';
 import BestMembersCard from './BestMembersCard';
 import ApprovalPanel from './ApprovalPanel';
 import { safeHttpUrl } from '../utils/urlSafety';
@@ -98,6 +99,54 @@ export default function TrackWorkspace({ user, track, data, actions }) {
           users={data.users.filter((u) => (u.trackIds || []).includes(track.id))}
           onToggleActive={actions.toggleUserActive}
         />
+      )}
+
+      {track.id === 'hr' && ['high_board', 'lead', 'co_lead'].includes(user.role) && actions.updateUserTracks && (
+        <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#4285F4]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-lg flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#4285F4]" />
+              HR Core Team Track Assignments
+            </h3>
+            <span className="text-xs font-bold text-[var(--mute)]">
+              Assign technical / managerial tracks per HR Core Team member
+            </span>
+          </div>
+          <div className="space-y-3">
+            {data.users
+              .filter((u) => u.role === 'core_team' && (u.trackIds || []).includes('hr'))
+              .map((hrMember) => {
+                const current = hrMember.trackIds || ['hr'];
+                return (
+                  <div key={hrMember.id} className="paper-card-sm p-3 space-y-2">
+                    <div className="font-extrabold text-sm">{hrMember.name}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TRACKS.filter((tr) => tr.id !== 'hr').map((tr) => {
+                        const active = current.includes(tr.id);
+                        return (
+                          <button
+                            key={tr.id}
+                            type="button"
+                            onClick={() => {
+                              const next = active
+                                ? current.filter((id) => id !== tr.id)
+                                : [...current, tr.id];
+                              actions.updateUserTracks(hrMember.id, next.includes('hr') ? next : ['hr', ...next]);
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border border-[var(--ink)] transition ${
+                              active ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper)] text-[var(--ink)] opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            {tr.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </section>
       )}
 
       <div className="grid lg:grid-cols-3 gap-5 items-start">
@@ -358,33 +407,59 @@ export default function TrackWorkspace({ user, track, data, actions }) {
               </button>
             </div>
             {showFbForm && (
-              <form onSubmit={handleCreateFb} className="space-y-2 bg-white p-3 rounded-xl border border-[#231f2e]">
-                <select
-                  value={fbForm.studentId || trackMembers[0]?.id || ''}
-                  onChange={(e) => setFbForm({ ...fbForm, studentId: e.target.value })}
-                  className="w-full border border-[#231f2e] rounded-lg px-2 py-1.5 text-xs font-bold"
-                >
-                  {trackMembers.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
-                <select
-                  value={fbForm.taskId || tasks[0]?.id || ''}
-                  onChange={(e) => setFbForm({ ...fbForm, taskId: e.target.value })}
-                  className="w-full border border-[#231f2e] rounded-lg px-2 py-1.5 text-xs font-bold"
-                >
-                  {tasks.map((tk) => (
-                    <option key={tk.id} value={tk.id}>{tk.title}</option>
-                  ))}
-                </select>
+              <form onSubmit={handleCreateFb} className="space-y-2.5 bg-[var(--paper-sm)] p-3 rounded-xl border-2 border-[var(--ink)]">
+                <div>
+                  <label className="block text-[11px] font-extrabold mb-1 text-[var(--mute)]">
+                    {t('role_member')}
+                  </label>
+                  <select
+                    required
+                    value={fbForm.studentId || trackMembers[0]?.id || ''}
+                    onChange={(e) => setFbForm({ ...fbForm, studentId: e.target.value })}
+                    className="w-full border border-[var(--ink)] rounded-lg px-2.5 py-1.5 text-xs font-bold bg-[var(--paper)] text-[var(--ink)]"
+                  >
+                    {trackMembers.length === 0 ? (
+                      <option value="">-- No members in this track yet --</option>
+                    ) : (
+                      trackMembers.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name}</option>
+                      ))
+                    )}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-extrabold mb-1 text-[var(--mute)]">
+                    {t('tasks')}
+                  </label>
+                  <select
+                    value={fbForm.taskId || tasks[0]?.id || ''}
+                    onChange={(e) => setFbForm({ ...fbForm, taskId: e.target.value })}
+                    className="w-full border border-[var(--ink)] rounded-lg px-2.5 py-1.5 text-xs font-bold bg-[var(--paper)] text-[var(--ink)]"
+                  >
+                    {tasks.length === 0 ? (
+                      <option value="">-- General Feedback (No Task) --</option>
+                    ) : (
+                      <>
+                        <option value="">-- General Feedback --</option>
+                        {tasks.map((tk) => (
+                          <option key={tk.id} value={tk.id}>{tk.title}</option>
+                        ))}
+                      </>
+                    )}
+                  </select>
+                </div>
                 <textarea
                   required
                   placeholder={t('feedbackText')}
                   value={fbForm.text}
                   onChange={(e) => setFbForm({ ...fbForm, text: e.target.value })}
-                  className="w-full border border-[#231f2e] rounded-lg px-2.5 py-1.5 text-xs"
+                  className="w-full border border-[var(--ink)] rounded-lg px-2.5 py-1.5 text-xs bg-[var(--paper)] text-[var(--ink)]"
                 />
-                <button type="submit" className="paper-btn bg-[#34A853] text-white px-3 py-1 text-xs">
+                <button
+                  type="submit"
+                  disabled={trackMembers.length === 0}
+                  className="paper-btn bg-[#34A853] text-white px-3 py-1 text-xs disabled:opacity-50"
+                >
                   {t('save')}
                 </button>
               </form>
