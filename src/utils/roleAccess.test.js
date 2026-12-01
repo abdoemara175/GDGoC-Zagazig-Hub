@@ -42,4 +42,16 @@ describe('roleAccess permissions', () => {
     expect(isManagerialCoreAsMember({ role: 'core_team', trackIds: ['ai'] })).toBe(false);
     expect(isManagerialCoreAsMember({ role: 'member', trackIds: ['bd'] })).toBe(false);
   });
+
+  it('grants Branding Lead/Co-Lead access to all 5 Branding sub-committees', () => {
+    const brandingLead = getAllowedTracks({ role: 'lead', trackIds: ['branding'] }).map((t) => t.id);
+    expect(brandingLead).toEqual([
+      'branding',
+      'content',
+      'graphic-design',
+      'marketing',
+      'photography',
+      'video-editing',
+    ]);
+  });
 });

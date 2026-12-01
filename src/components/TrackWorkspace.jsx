@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Trash2, Megaphone, MessageSquare, ClipboardList, ExternalLink, Users } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACKS } from '../config/tracks';
+import { BRANDING_SUBTRACKS } from '../utils/roleAccess';
 import BestMembersCard from './BestMembersCard';
 import ApprovalPanel from './ApprovalPanel';
 import MaterialsCard from './MaterialsCard';
@@ -24,8 +25,12 @@ export default function TrackWorkspace({ user, track, data, actions }) {
   );
   const feedback = data.feedback.filter((x) => x.trackId === track.id);
   const isManagerialTrack = track.category === 'committee';
+  const umbrellaIds = track.id === 'branding' ? ['branding', ...BRANDING_SUBTRACKS] : [track.id];
   const trackCoreTeam = data.users.filter(
-    (u) => u.role === 'core_team' && (u.trackIds || []).includes(track.id)
+    (u) => u.role === 'core_team' && (u.trackIds || []).some((tid) => umbrellaIds.includes(tid))
+  );
+  const trackLeads = data.users.filter(
+    (u) => (u.role === 'lead' || u.role === 'co_lead') && (u.trackIds || []).some((tid) => umbrellaIds.includes(tid))
   );
   const trackMembers = isManagerialTrack
     ? trackCoreTeam
@@ -122,9 +127,33 @@ export default function TrackWorkspace({ user, track, data, actions }) {
       {user.role === 'lead' && (
         <ApprovalPanel
           currentUser={user}
-          users={data.users.filter((u) => (u.trackIds || []).includes(track.id))}
+          users={data.users.filter((u) => (u.trackIds || []).some((tid) => umbrellaIds.includes(tid)))}
           onToggleActive={actions.toggleUserActive}
         />
+      )}
+
+      {track.id === 'branding' && trackLeads.length > 0 && (
+        <section className="paper-card p-4 space-y-2 border-s-8 border-s-[#EA4335]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-base flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#EA4335]" />
+              Branding Umbrella — Sub-Committee Leads &amp; Co-Leads ({trackLeads.length})
+            </h3>
+            <span className="text-[11px] font-bold text-[var(--mute)]">
+              Content · Graphic Design · Marketing · Photography · Video Editing
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {trackLeads.map((l) => (
+              <span
+                key={l.id}
+                className="px-2.5 py-1 rounded-full text-xs font-extrabold border border-[var(--ink)] bg-[var(--paper-sm)]"
+              >
+                {l.name} · <span className="text-[#EA4335]">{l.title || l.role}</span> ({(l.trackIds || []).join(', ')})
+              </span>
+            ))}
+          </div>
+        </section>
       )}
 
       {track.id === 'hr' && ['high_board', 'lead', 'co_lead'].includes(user.role) && actions.updateUserTracks && (

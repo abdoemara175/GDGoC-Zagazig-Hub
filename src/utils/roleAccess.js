@@ -23,6 +23,8 @@ export function isManagerialCoreAsMember(user) {
  * Returns the list of tracks a user can access in the portal.
  * HR Core Team sees their assigned technical/managerial tracks, or all tracks if only 'hr' is set.
  */
+export const BRANDING_SUBTRACKS = TRACKS.filter((t) => t.parent === 'branding').map((t) => t.id);
+
 export function getAllowedTracks(user) {
   if (!user) return [];
   if (user.role === 'high_board') {
@@ -40,5 +42,9 @@ export function getAllowedTracks(user) {
     if (assigned.length === 0) return TRACKS;
     return TRACKS.filter((tr) => (user.trackIds || []).includes(tr.id));
   }
-  return TRACKS.filter((tr) => (user.trackIds || []).includes(tr.id));
+  const ids = new Set(user.trackIds || []);
+  if (ids.has('branding') && (user.role === 'lead' || user.role === 'co_lead')) {
+    for (const sub of BRANDING_SUBTRACKS) ids.add(sub);
+  }
+  return TRACKS.filter((tr) => ids.has(tr.id));
 }
