@@ -82,10 +82,11 @@ export async function fetchPortalData(user) {
     ),
   ]);
 
+  const isTechCore = user.role === 'core_team' && !isHrCore && !isManagerialCoreAsMember(user);
   const progressQ = asMember
     ? query(collection(db, 'progress'), where('studentId', '==', user.id))
     : scopedQuery('progress');
-  const progressSnap = await getDocs(progressQ);
+  const progressSnap = isTechCore ? { docs: [] } : await getDocs(progressQ);
 
   let feedback = [];
   if (user.role !== 'core_team' || isHrCore) {
@@ -244,6 +245,15 @@ export async function setTaskProgress(user, payload) {
     submissionLink: payload.submissionLink || '',
     updatedAt: serverTimestamp(),
   });
+  mirrorToSheets({
+    action: 'syncProgress',
+    id,
+    trackId: payload.trackId,
+    taskId: payload.taskId,
+    studentId: user.id,
+    status: payload.status,
+    submissionLink: payload.submissionLink || '',
+  });
 }
 
 export async function addAnnouncement(user, payload) {
@@ -291,7 +301,17 @@ export async function addMaterial(user, payload) {
   };
   if (payload.targetRoles?.length) docData.targetRoles = payload.targetRoles;
   if (payload.targetTrackIds?.length) docData.targetTrackIds = payload.targetTrackIds;
-  await addDoc(collection(db, 'materials'), docData);
+  const ref = await addDoc(collection(db, 'materials'), docData);
+  mirrorToSheets({
+    action: 'syncMaterial',
+    id: ref.id,
+    trackId: docData.trackId,
+    category: docData.category,
+    title: docData.title,
+    url: docData.url,
+    targetRoles: docData.targetRoles || ['all'],
+    authorName: user.name,
+  });
 }
 
 export async function deleteMaterial(user, materialId) {
@@ -301,6 +321,8 @@ export async function deleteMaterial(user, materialId) {
 
 export async function addSession(user, payload) {
   if (!IS_LIVE) return demoBackend.addSession(user.id, payload);
+  const startTime = payload.startTime || payload.time || '';
+  const endTime = payload.endTime || '';
   const ref = await addDoc(collection(db, 'sessions'), {
     trackId: payload.trackId,
     targetRoles: payload.targetRoles || ['all'],
@@ -308,7 +330,9 @@ export async function addSession(user, payload) {
     link: payload.link,
     extraLinks: payload.extraLinks || [],
     date: payload.date,
-    time: payload.time || '',
+    time: startTime,
+    startTime,
+    endTime,
     authorId: user.id,
     authorName: user.name,
     authorRole: user.title || user.role,
@@ -388,6 +412,14 @@ export async function saveBestMembers(user, trackId, payload) {
     updatedBy: user.id,
     updatedAt: serverTimestamp(),
   });
+  mirrorToSheets({
+    action: 'syncBestSpotlight',
+    trackId,
+    type: 'Best Members',
+    showPublic: Boolean(payload.showBestMembers),
+    rankedNames: (payload.bestMemberNames || payload.bestMemberIds || []).slice(0, 5),
+    updatedBy: user.name,
+  });
 }
 
 export async function saveBestCoreTeam(user, trackId, payload) {
@@ -398,6 +430,14 @@ export async function saveBestCoreTeam(user, trackId, payload) {
     bestMemberNames: (payload.bestMemberNames || []).slice(0, 5),
     updatedBy: user.id,
     updatedAt: serverTimestamp(),
+  });
+  mirrorToSheets({
+    action: 'syncBestSpotlight',
+    trackId,
+    type: 'Best Core Team',
+    showPublic: Boolean(payload.showBestMembers),
+    rankedNames: (payload.bestMemberNames || payload.bestMemberIds || []).slice(0, 5),
+    updatedBy: user.name,
   });
 }
 
@@ -466,13 +506,22 @@ export async function updateOwnCredentials(user, { newUsername, newPassword }) {
     changes.push('password');
   }
   if (changes.length > 0) {
+    const details = changes.join(' & ');
     await addDoc(collection(db, 'auditLogs'), {
-      userId: user.id,
+      actorId: user.id,
+      actorName: user.name,
+      action: 'credentials_update',
+      targetId: user.id,
+      details,
+      createdAt: serverTimestamp(),
+    });
+    mirrorToSheets({
+      action: 'syncAuditLog',
+      id: `cred_${user.id}_${Date.now()}`,
       userName: user.name,
       role: user.role,
-      changes: changes.join(' & '),
+      changes: details,
       timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
-      createdAt: serverTimestamp(),
     });
   }
 }
@@ -504,6 +553,16 @@ export async function submitJoinRequest(payload) {
     status: 'pending',
     createdAt: serverTimestamp(),
   });
+  mirrorToSheets({
+    action: 'syncJoinRequest',
+    id: docRef.id,
+    name: payload.name,
+    email: payload.email,
+    phone: payload.phone,
+    trackId: payload.trackId || 'ai',
+    university: payload.university,
+    status: 'pending',
+  });
   return { id: docRef.id };
 }
 
@@ -533,7 +592,7 @@ export function subscribePublicEvents(onUpdate) {
 
 export async function createEvent(user, payload) {
   if (!IS_LIVE) return demoBackend.createEvent(user.id, payload);
-  await addDoc(collection(db, 'events'), {
+  const ref = await addDoc(collection(db, 'events'), {
     title: String(payload.title || '').trim(),
     brief: String(payload.brief || '').trim(),
     registrationMethod: String(payload.registrationMethod || '').trim(),
@@ -543,6 +602,15 @@ export async function createEvent(user, payload) {
     authorId: user.id,
     authorName: user.name,
     createdAt: serverTimestamp(),
+  });
+  mirrorToSheets({
+    action: 'syncEvent',
+    id: ref.id,
+    title: payload.title,
+    date: new Date().toISOString().slice(0, 10),
+    location: payload.registrationMethod || '',
+    registrationUrl: payload.registrationUrl || '',
+    authorName: user.name,
   });
 }
 

@@ -229,7 +229,7 @@ export default function MaterialsCard({ user, trackId, materials = [], canEdit =
                     {lang === 'ar' ? 'فتح الرابط' : 'Open Link'} <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
-                {canEdit && onDelete && (
+                {canEdit && onDelete && (user?.role !== 'core_team' || (user?.trackIds || []).includes('hr') || m.authorId === user?.id) && (
                   <button
                     type="button"
                     aria-label={t('delete')}

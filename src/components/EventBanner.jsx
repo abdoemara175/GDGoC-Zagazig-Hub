@@ -113,7 +113,11 @@ export default function EventBanner({ user, events = [], onCreateEvent, onDelete
 
             {selectedEvent.imageUrl && (
               <img
-                src={selectedEvent.imageUrl}
+                src={
+                  /^data:image\/(png|jpe?g|webp);base64,/i.test(selectedEvent.imageUrl)
+                    ? selectedEvent.imageUrl
+                    : safeHttpUrl(selectedEvent.imageUrl)
+                }
                 alt={selectedEvent.title}
                 className="w-full max-h-60 object-cover rounded-xl border-2 border-[var(--ink)]"
               />
@@ -139,7 +143,7 @@ export default function EventBanner({ user, events = [], onCreateEvent, onDelete
                   rel="noopener noreferrer"
                   className="paper-btn bg-[#34A853] text-white px-4 py-2 text-sm inline-flex items-center gap-1.5"
                 >
-                  {lang === 'ar' ? 'سجّل الآن' : 'Open Registration Form'}
+                  {lang === 'ar' ? 'انضم الآن (Join Us)' : 'Join Us'}
                   <ExternalLink className="w-4 h-4 rtl:-scale-x-100" />
                 </a>
               </div>

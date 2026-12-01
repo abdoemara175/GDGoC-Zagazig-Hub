@@ -36,8 +36,8 @@ function generateDefaultPassword_(name, phone) {
 
 function ensureSheet_(tabName, headers) {
   const props = PropertiesService.getScriptProperties();
-  const opsId = props.getProperty('GDG_OPS_SHEET_ID');
-  const ss = opsId && !MEMBER_TABS.includes(tabName)
+  const opsId = props.getProperty('GDG_OPS_SHEET_ID') || '1AbUiZxhCZ1qvTXja_VhGAiGU65sdTKveyc1OPQqsVfY';
+  const ss = !MEMBER_TABS.includes(tabName)
     ? SpreadsheetApp.openById(opsId)
     : SpreadsheetApp.openById('1sak5PC5nBzZaYHkuiI7iihJokCA4azFR_Om_tUSwbp0');
   let sheet = ss.getSheetByName(tabName);
@@ -356,6 +356,112 @@ function doPost(e) {
       return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (payload.action === 'syncMaterial') {
+      const sheet = ensureSheet_('Materials', ['Material ID', 'Track', 'Category', 'Title', 'URL', 'Target Roles', 'Author']);
+      sheet.appendRow([
+        payload.id || ('mat_' + new Date().getTime()),
+        payload.trackId || '',
+        payload.category || 'other',
+        payload.title || '',
+        payload.url || '',
+        (payload.targetRoles || ['all']).join(','),
+        payload.authorName || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncBestSpotlight') {
+      const sheet = ensureSheet_('Best Spotlight', ['Track', 'Type', 'Show Public', 'Ranked Names', 'Updated By']);
+      sheet.appendRow([
+        payload.trackId || '',
+        payload.type || 'Best Members',
+        payload.showPublic ? 'Yes' : 'No',
+        (payload.rankedNames || []).join(' | '),
+        payload.updatedBy || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncProgress') {
+      const sheet = ensureSheet_('Progress', ['Progress ID', 'Track', 'Task ID', 'Student ID', 'Status', 'Submission Link']);
+      sheet.appendRow([
+        payload.id || '',
+        payload.trackId || '',
+        payload.taskId || '',
+        payload.studentId || '',
+        payload.status || '',
+        payload.submissionLink || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncFeedback') {
+      const sheet = ensureSheet_('Feedback', ['Feedback ID', 'Track', 'Task ID', 'Student ID', 'Text', 'Author']);
+      sheet.appendRow([
+        payload.id || ('fb_' + new Date().getTime()),
+        payload.trackId || '',
+        payload.taskId || '',
+        payload.studentId || '',
+        payload.text || '',
+        payload.authorName || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncTicket') {
+      const sheet = ensureSheet_('Support Tickets', ['Ticket ID', 'Author', 'Track', 'Title', 'Message', 'Status']);
+      sheet.appendRow([
+        payload.id || ('tk_' + new Date().getTime()),
+        payload.authorName || '',
+        payload.trackId || '',
+        payload.title || '',
+        payload.message || '',
+        payload.status || 'Open',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncSessionEval') {
+      const sheet = ensureSheet_('Session Evaluations', ['Eval ID', 'Session ID', 'Author ID', 'Content', 'Instructor', 'Interaction', 'Comment']);
+      sheet.appendRow([
+        payload.id || ('ev_' + new Date().getTime()),
+        payload.sessionId || '',
+        payload.authorId || '',
+        payload.contentRating || '',
+        payload.instructorRating || '',
+        payload.interactionRating || '',
+        payload.comment || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncJoinRequest') {
+      const sheet = ensureSheet_('Join Requests', ['Request ID', 'Name', 'Email', 'Phone', 'Track', 'University', 'Status']);
+      sheet.appendRow([
+        payload.id || ('jr_' + new Date().getTime()),
+        payload.name || '',
+        payload.email || '',
+        payload.phone || '',
+        payload.trackId || '',
+        payload.university || '',
+        payload.status || 'pending',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'syncEvent') {
+      const sheet = ensureSheet_('Events', ['Event ID', 'Title', 'Date', 'Location', 'Registration URL', 'Author']);
+      sheet.appendRow([
+        payload.id || ('evt_' + new Date().getTime()),
+        payload.title || '',
+        payload.date || '',
+        payload.location || '',
+        payload.registrationUrl || '',
+        payload.authorName || '',
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (payload.action === 'sendEmail') {
       if (!isValidEmail_(payload.to)) {
         return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'INVALID_EMAIL' })).setMimeType(
@@ -386,9 +492,22 @@ function doPost(e) {
   }
 }
 
+function escapeHtml_(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function sendCredentialEmail_(email, name, password, track) {
   const portalUrl = 'https://abdoemara175.github.io/GDGoC-Zagazig-Hub/';
   const subject = 'Welcome to GDG On Campus Zagazig (Season 5) — Your Portal Credentials';
+  const safeName = escapeHtml_(name || 'Member');
+  const safeTrack = escapeHtml_(track || 'Chapter');
+  const safeEmail = escapeHtml_(email);
+  const safePass = escapeHtml_(password);
   const body = [
     'Hello ' + (name || 'Member') + ',',
     '',
@@ -408,17 +527,17 @@ function sendCredentialEmail_(email, name, password, track) {
   const htmlBody = [
     '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#f8f5ef;border:2px solid #231f2e;border-radius:16px;">',
     '<h2 style="margin:0 0 8px;color:#231f2e;">GDG On Campus Zagazig · Season 5</h2>',
-    '<p style="margin:0 0 12px;color:#111827;line-height:1.5;">Hello <b>' + (name || 'Member') + '</b>,</p>',
-    '<p style="margin:0 0 16px;color:#374151;line-height:1.5;">We now have an official <b>GDG On Campus Zagazig Website</b> where you can follow your <b>tasks</b>, check <b>sessions</b>, track your <b>skills &amp; progress</b>, and log your <b>attendance</b> for <b>' + (track || 'Chapter') + '</b>.</p>',
+    '<p style="margin:0 0 12px;color:#111827;line-height:1.5;">Hello <b>' + safeName + '</b>,</p>',
+    '<p style="margin:0 0 16px;color:#374151;line-height:1.5;">We now have an official <b>GDG On Campus Zagazig Website</b> where you can follow your <b>tasks</b>, check <b>sessions</b>, track your <b>skills &amp; progress</b>, and log your <b>attendance</b> for <b>' + safeTrack + '</b>.</p>',
     '<div style="background:#fff;border:1.5px solid #231f2e;border-radius:12px;padding:14px;margin-bottom:16px;">',
     '<div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Username / Email</div>',
     '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:#f3f4f6;padding:8px 10px;border-radius:8px;border:1px solid #d1d5db;">',
-    '<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#111827;user-select:all;-webkit-user-select:all;">' + email + '</span>',
+    '<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#111827;user-select:all;-webkit-user-select:all;">' + safeEmail + '</span>',
     '<a href="' + portalUrl + '#copy-user=' + encodeURIComponent(email) + '" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#231f2e;padding:5px 10px;border-radius:6px;text-decoration:none;">Copy Username</a>',
     '</div>',
     '<div style="margin-top:12px;font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Password</div>',
     '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:#eef2ff;padding:8px 10px;border-radius:8px;border:1px solid #c7d2fe;">',
-    '<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#4285F4;user-select:all;-webkit-user-select:all;">' + password + '</span>',
+    '<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#4285F4;user-select:all;-webkit-user-select:all;">' + safePass + '</span>',
     '<a href="' + portalUrl + '#copy-pass=' + encodeURIComponent(password) + '" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#4285F4;padding:5px 10px;border-radius:6px;text-decoration:none;">Copy Password</a>',
     '</div>',
     '</div>',

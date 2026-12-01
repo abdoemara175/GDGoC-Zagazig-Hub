@@ -259,6 +259,14 @@ service cloud.firestore {
       return trackId in ['ai', 'backend', 'cs50', 'cyber-security', 'flutter', 'frontend', 'robotics', 'ui-ux'];
     }
 
+    function isManagerialCoreMember() {
+      return isActiveUser() &&
+        userRole() == 'core_team' &&
+        userTracks() is list &&
+        !('hr' in userTracks()) &&
+        !userTracks().hasAny(['ai', 'backend', 'cs50', 'cyber-security', 'flutter', 'frontend', 'robotics', 'ui-ux']);
+    }
+
     function sharesTrack(targetTrackIds) {
       return targetTrackIds is list &&
         userTracks() is list &&
@@ -354,7 +362,7 @@ service cloud.firestore {
 
     function isValidTask(data) {
       return hasOnlyAllowedFields([
-          'trackId', 'title', 'description', 'links', 'deadline',
+          'trackId', 'title', 'description', 'links', 'deadline', 'imageUrl',
           'createdBy', 'createdByName', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
@@ -367,6 +375,7 @@ service cloud.firestore {
         isValidList(data.links, 20) &&
         data.deadline is string &&
         (data.deadline == '' || data.deadline.matches('^\\d{4}-\\d{2}-\\d{2}$')) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000)) &&
         validString(data.createdBy, 1, 128) &&
         validString(data.createdByName, 1, 100) &&
         data.createdAt is timestamp &&
@@ -411,7 +420,7 @@ service cloud.firestore {
 
     function isValidAnnouncement(data) {
       return hasOnlyAllowedFields([
-          'trackId', 'title', 'body', 'kind', 'targetTrackIds', 'targetRoles',
+          'trackId', 'title', 'body', 'kind', 'date', 'targetTrackIds', 'targetRoles',
           'authorId', 'authorName', 'authorRole', 'authorTrack', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
@@ -421,6 +430,7 @@ service cloud.firestore {
         validString(data.title, 1, 150) &&
         validString(data.body, 1, 5000) &&
         isValidOptionalString('kind', 0, 40) &&
+        isValidOptionalString('date', 0, 20) &&
         (!('targetTrackIds' in data) || isValidList(data.targetTrackIds, 25)) &&
         (!('targetRoles' in data) ||
           (isValidList(data.targetRoles, 10) &&
@@ -437,7 +447,7 @@ service cloud.firestore {
 
     function isValidSession(data) {
       return hasOnlyAllowedFields([
-          'trackId', 'title', 'link', 'extraLinks', 'date', 'time',
+          'trackId', 'title', 'link', 'extraLinks', 'date', 'time', 'startTime', 'endTime',
           'targetTrackIds', 'targetRoles',
           'authorId', 'authorName', 'authorRole', 'authorTrack', 'createdAt', 'updatedAt'
         ]) &&
@@ -454,6 +464,8 @@ service cloud.firestore {
         data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
         data.time is string &&
         (data.time == '' || data.time.matches('^\\d{2}:\\d{2}$')) &&
+        isValidOptionalString('startTime', 0, 10) &&
+        isValidOptionalString('endTime', 0, 10) &&
         (!('targetTrackIds' in data) || isValidList(data.targetTrackIds, 25)) &&
         (!('targetRoles' in data) ||
           (isValidList(data.targetRoles, 10) &&
@@ -728,21 +740,21 @@ service cloud.firestore {
           resource.data.createdBy == request.auth.uid);
     }
 
-    // Progress: Members read/write only their own progress in their tracks.
+    // Progress: Members (and non-HR/non-technical managerial Core Team acting as track members)
+    // read/write only their own progress in their tracks.
     // Leads/Co-Leads and HR Core Team (on covered tracks) read and can update status.
-    // Non-HR Core Team has zero access.
     match /progress/{progressId} {
       allow read: if isHighBoard() ||
         (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
         hrCoreCoversTrack(resource.data.trackId) ||
-        (isMember() &&
+        ((isMember() || isManagerialCoreMember()) &&
           resource.data.studentId == request.auth.uid &&
           hasTrack(resource.data.trackId));
 
       allow create: if isValidProgress(request.resource.data) &&
         request.resource.data.updatedAt == request.time &&
         (isHighBoard() ||
-          (isMember() &&
+          ((isMember() || isManagerialCoreMember()) &&
             progressId == request.resource.data.taskId + '_' + request.auth.uid &&
             request.resource.data.studentId == request.auth.uid &&
             hasTrack(request.resource.data.trackId)));
@@ -753,7 +765,7 @@ service cloud.firestore {
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
           hrCoreCoversTrack(resource.data.trackId) ||
-          (isMember() &&
+          ((isMember() || isManagerialCoreMember()) &&
             resource.data.studentId == request.auth.uid &&
             hasTrack(resource.data.trackId)));
 
@@ -793,6 +805,9 @@ service cloud.firestore {
     // High Board, Lead/Co-Lead, HR Core Team on covered tracks, or authoring Core Team).
     match /announcements/{annId} {
       allow read: if isHighBoard() ||
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
+        (isActiveUser() && resource.data.authorId == request.auth.uid) ||
         (isActiveUser() &&
           (resource.data.trackId == 'general' ||
             hasTrack(resource.data.trackId) ||
@@ -807,6 +822,7 @@ service cloud.firestore {
 
       allow create: if isValidAnnouncement(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
+        (!('targetTrackIds' in request.resource.data) || isHighBoard()) &&
         (isHighBoard() ||
           ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)) ||
           hrCoreCoversTrack(request.resource.data.trackId));
@@ -833,6 +849,9 @@ service cloud.firestore {
     // or authoring Core Team. Supports optional targetTrackIds and targetRoles filtering on read.
     match /sessions/{sessionId} {
       allow read: if isHighBoard() ||
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
+        (isActiveUser() && resource.data.authorId == request.auth.uid) ||
         (isActiveUser() &&
           (resource.data.trackId == 'general' ||
             hasTrack(resource.data.trackId) ||
@@ -847,6 +866,7 @@ service cloud.firestore {
 
       allow create: if isValidSession(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
+        (!('targetTrackIds' in request.resource.data) || isHighBoard()) &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(request.resource.data.trackId)) ||
           hrCoreCoversTrack(request.resource.data.trackId) ||
@@ -916,28 +936,34 @@ service cloud.firestore {
     match /auditLogs/{logId} {
       allow read: if isHighBoard();
 
-      allow create: if (isHighBoard() || isLeadOrCoLead()) &&
-        isValidAuditLog(request.resource.data) &&
+      allow create: if isValidAuditLog(request.resource.data) &&
         request.resource.data.actorId == request.auth.uid &&
-        request.resource.data.createdAt == request.time;
+        request.resource.data.createdAt == request.time &&
+        (isHighBoard() ||
+          isLeadOrCoLead() ||
+          (isActiveUser() &&
+            request.resource.data.targetId == request.auth.uid &&
+            request.resource.data.action == 'credentials_update'));
 
       allow update, delete: if false;
     }
 
     // Join Requests: Public guests can submit an application with strict validation;
-    // applicant PII is readable only by High Board or the target track's Lead/Co-Lead;
+    // applicant PII is readable only by High Board, target track Lead/Co-Lead, or covering HR Core Team;
     // updatable only to 'approved' or 'rejected' with all applicant fields immutable;
     // deletable only by High Board.
     match /joinRequests/{reqId} {
       allow read: if isHighBoard() ||
-        (isLeadOrCoLead() && hasTrack(resource.data.trackId));
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId);
 
       allow create: if isValidJoinRequest(request.resource.data) &&
         request.resource.data.status == 'pending' &&
         request.resource.data.createdAt == request.time;
 
       allow update: if (isHighBoard() ||
-          (isLeadOrCoLead() && hasTrack(resource.data.trackId))) &&
+          (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+          hrCoreCoversTrack(resource.data.trackId)) &&
         isValidJoinRequest(request.resource.data) &&
         areImmutableFieldsUnchanged([
           'name', 'phone', 'email', 'trackId',
@@ -971,6 +997,9 @@ service cloud.firestore {
     // immutable (no updates).
     match /materials/{materialId} {
       allow read: if isHighBoard() ||
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
+        (isActiveUser() && resource.data.authorId == request.auth.uid) ||
         (isActiveUser() &&
           (resource.data.trackId == 'general' ||
             hasTrack(resource.data.trackId) ||
@@ -986,6 +1015,7 @@ service cloud.firestore {
       allow create: if isValidMaterial(request.resource.data) &&
         request.resource.data.authorId == request.auth.uid &&
         request.resource.data.createdAt == request.time &&
+        (!('targetTrackIds' in request.resource.data) || isHighBoard()) &&
         (isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(request.resource.data.trackId)) ||
           hrCoreCoversTrack(request.resource.data.trackId) ||
@@ -997,7 +1027,11 @@ service cloud.firestore {
 
       allow delete: if isHighBoard() ||
         (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
-        hrCoreCoversTrack(resource.data.trackId);
+        hrCoreCoversTrack(resource.data.trackId) ||
+        (isCoreTeam() &&
+          isTechnicalTrack(resource.data.trackId) &&
+          hasTrack(resource.data.trackId) &&
+          resource.data.authorId == request.auth.uid);
     }
 
     // Default deny everything else

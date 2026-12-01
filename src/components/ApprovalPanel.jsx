@@ -26,13 +26,13 @@ export default function ApprovalPanel({ currentUser, users = [], onToggleActive 
         </span>
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pe-1">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto overflow-x-hidden pe-1">
         {list.map((u) => (
           <button
             key={u.id}
             type="button"
             onClick={() => onToggleActive(u.id, !u.active)}
-            className={`paper-card-sm p-3 flex items-center justify-between gap-2 text-start transition ${
+            className={`paper-card-sm min-w-0 w-full p-3 flex items-center justify-between gap-2 text-start transition ${
               u.active ? 'bg-green-50 dark:bg-green-950/25' : 'opacity-80'
             }`}
           >

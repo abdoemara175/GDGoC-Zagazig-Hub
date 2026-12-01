@@ -98,7 +98,7 @@ export default function Navbar({ onUpdateCredentials }) {
           </button>
 
           {menuOpen && (
-            <div className="paper-card-sm absolute end-0 mt-2 w-56 p-3 space-y-2 z-50">
+            <div className="paper-card-sm absolute start-0 sm:start-auto sm:end-0 mt-2 w-56 max-w-[calc(100vw-2rem)] p-3 space-y-2 z-50">
               <button
                 type="button"
                 onClick={toggleLang}

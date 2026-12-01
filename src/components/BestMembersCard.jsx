@@ -88,18 +88,16 @@ export default function BestMembersCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {Object.keys(allBestMap).length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowAllModal((v) => !v)}
-              className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1 text-xs inline-flex items-center gap-1"
-            >
-              <Globe className="w-3.5 h-3.5 text-[#4285F4]" />
-              {showAllModal
-                ? lang === 'ar' ? 'إخفاء الكل' : 'Close All'
-                : lang === 'ar' ? 'عرض كل التراكات' : 'See All Tracks'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShowAllModal((v) => !v)}
+            className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1 text-xs inline-flex items-center gap-1"
+          >
+            <Globe className="w-3.5 h-3.5 text-[#4285F4]" />
+            {showAllModal
+              ? lang === 'ar' ? 'إخفاء الكل' : 'Close All'
+              : lang === 'ar' ? 'عرض كل التراكات' : 'See All Tracks'}
+          </button>
           {canEdit && (
             <>
               <span className="text-xs font-extrabold px-2.5 py-1 rounded-full border border-[var(--ink)] bg-[var(--paper-sm)] flex items-center gap-1">
@@ -161,7 +159,11 @@ export default function BestMembersCard({
               onChange={(e) => setShow(e.target.checked)}
               className="w-4 h-4 accent-[#34A853]"
             />
-            {t('showBestMembers')}
+            {isCore
+              ? lang === 'ar'
+                ? 'إظهار أفضل الـ Core Team في التراك'
+                : 'Show Best Core Team in Track'
+              : t('showBestMembers')}
           </label>
 
           {selected.length > 0 && (
@@ -207,7 +209,12 @@ export default function BestMembersCard({
 
           <div>
             <p className="text-xs font-bold text-[var(--mute)] mb-2">
-              {t('pickBestMembers')} ({selected.length}/5)
+              {isCore
+                ? lang === 'ar'
+                  ? 'اختر حتى 5 من الـ Core Team'
+                  : 'Select up to 5 Best Core Team'
+                : t('pickBestMembers')}{' '}
+              ({selected.length}/5)
             </p>
             <div className="flex flex-wrap gap-2">
               {members.map((m) => {

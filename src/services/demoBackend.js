@@ -357,13 +357,27 @@ export class DemoBackend {
       (ev) => isBoard || ev.authorId === user.id
     );
 
+    const materials = (db.materials || []).filter(
+      (m) => m.trackId === 'general' || this._canAccessTrack(user, m.trackId)
+    );
+    const bestCoreTeam = {};
+    if (isLead) {
+      for (const [tid, val] of Object.entries(db.bestCoreTeam || {})) {
+        if (isBoard || user.trackIds.includes(tid)) {
+          bestCoreTeam[tid] = val;
+        }
+      }
+    }
+
     return {
       tasks,
       announcements,
       sessions,
+      materials,
       progress,
       feedback,
       bestMembers,
+      bestCoreTeam,
       users,
       supportTickets,
       sessionFeedback,

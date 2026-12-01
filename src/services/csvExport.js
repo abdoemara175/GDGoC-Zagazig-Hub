@@ -3,7 +3,8 @@
  */
 export function buildCsvContent(headers, rows) {
   const escapeCell = (val) => {
-    const str = String(val ?? '');
+    const raw = String(val ?? '');
+    const str = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
     if (/[",\n\r]/.test(str)) {
       return `"${str.replace(/"/g, '""')}"`;
     }

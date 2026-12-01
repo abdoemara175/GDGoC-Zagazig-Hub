@@ -23,12 +23,13 @@ export default function TrackWorkspace({ user, track, data, actions }) {
     (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
   );
   const feedback = data.feedback.filter((x) => x.trackId === track.id);
-  const trackMembers = data.users.filter(
-    (u) => u.role === 'member' && (u.trackIds || []).includes(track.id)
-  );
+  const isManagerialTrack = track.category === 'committee';
   const trackCoreTeam = data.users.filter(
     (u) => u.role === 'core_team' && (u.trackIds || []).includes(track.id)
   );
+  const trackMembers = isManagerialTrack
+    ? trackCoreTeam
+    : data.users.filter((u) => u.role === 'member' && (u.trackIds || []).includes(track.id));
   const bestInfo = data.bestMembers?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
   const bestCoreInfo = data.bestCoreTeam?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
 
@@ -76,6 +77,7 @@ export default function TrackWorkspace({ user, track, data, actions }) {
       <div className="paper-card p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <img
+            key={track.id}
             src={`${import.meta.env.BASE_URL}${track.image}`}
             alt={track.name}
             className="w-14 h-14 rounded-2xl object-cover border-2 border-[#231f2e]"
@@ -85,23 +87,27 @@ export default function TrackWorkspace({ user, track, data, actions }) {
               {track.name}
             </h2>
             <p className="text-xs font-bold text-[#6b6478]">
-              {trackMembers.length} {t('role_member')} · {tasks.length} {t('tasks')}
+              {trackMembers.length}{' '}
+              {isManagerialTrack ? t('role_core_team') : trackMembers.length === 1 ? t('role_member') : 'Members'} ·{' '}
+              {tasks.length} {t('tasks')}
             </p>
           </div>
         </div>
       </div>
 
       {/* Best Members & Best Core Team (Top 5 Ranked) */}
-      <div className="grid lg:grid-cols-2 gap-4">
-        <BestMembersCard
-          trackId={track.id}
-          bestInfo={bestInfo}
-          allBestMap={data.bestMembers || {}}
-          members={trackMembers}
-          canEdit={true}
-          variant="members"
-          onSave={actions.saveBestMembers}
-        />
+      <div className={`grid gap-4 ${isManagerialTrack ? '' : 'lg:grid-cols-2'}`}>
+        {!isManagerialTrack && (
+          <BestMembersCard
+            trackId={track.id}
+            bestInfo={bestInfo}
+            allBestMap={data.bestMembers || {}}
+            members={trackMembers}
+            canEdit={true}
+            variant="members"
+            onSave={actions.saveBestMembers}
+          />
+        )}
         <BestMembersCard
           trackId={track.id}
           bestInfo={bestCoreInfo}
