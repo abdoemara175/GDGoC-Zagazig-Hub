@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Download, Mail, UserPlus, Users, CheckCircle2, ClipboardList } from 'lucide-react';
 import { TRACKS } from '../config/tracks';
+import { getAllowedTracks } from '../utils/roleAccess';
 import { useLanguage } from '../context/LanguageContext';
 import { downloadCsv } from '../services/csvExport';
 import TrackWorkspace from './TrackWorkspace';
@@ -91,7 +92,8 @@ export default function HighBoardDashboard({
     }
   };
 
-  const activeTrack = TRACKS.find((tr) => tr.id === selectedTrackId) || TRACKS[0];
+  const scopedTracks = getAllowedTracks(user);
+  const activeTrack = scopedTracks.find((tr) => tr.id === selectedTrackId) || scopedTracks[0] || TRACKS[0];
 
   return (
     <div className="space-y-6">
@@ -232,7 +234,7 @@ export default function HighBoardDashboard({
               onChange={(e) => setEmailForm({ ...emailForm, trackName: e.target.value })}
               className="border-2 border-[#231f2e] rounded-xl px-3 py-2 bg-white text-sm font-bold"
             >
-              {TRACKS.map((tr) => (
+              {scopedTracks.map((tr) => (
                 <option key={tr.id} value={tr.name}>{tr.name}</option>
               ))}
             </select>
@@ -302,7 +304,7 @@ export default function HighBoardDashboard({
       <section className="paper-card p-4">
         <h2 className="font-display text-lg mb-3">{t('allTracks')}</h2>
         <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-1">
-          {TRACKS.map((tr) => {
+          {scopedTracks.map((tr) => {
             const active = tr.id === activeTrack.id;
             return (
               <button

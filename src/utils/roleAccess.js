@@ -25,7 +25,16 @@ export function isManagerialCoreAsMember(user) {
  */
 export function getAllowedTracks(user) {
   if (!user) return [];
-  if (user.role === 'high_board') return TRACKS;
+  if (user.role === 'high_board') {
+    const title = String(user.title || '').toLowerCase();
+    if (title.includes('technical')) {
+      return TRACKS.filter((tr) => tr.category === 'technical');
+    }
+    if (title.includes('managerial')) {
+      return TRACKS.filter((tr) => tr.category === 'committee');
+    }
+    return TRACKS;
+  }
   if (isHrCoreTeam(user)) {
     const assigned = (user.trackIds || []).filter((tid) => tid !== 'hr');
     if (assigned.length === 0) return TRACKS;
