@@ -31,18 +31,18 @@ export const HIGH_BOARD_LIST = [
 ];
 
 export const TRACK_LEADS_LIST = [
-  { track: 'AI', leads: 'Mohamed Ahmed Nour-Eldien & Demiana Elkes Antonious (Leads) · Amany Mohamed & Rawan Hossam (Co-Leads)' },
+  { track: 'AI', leads: 'Demiana Elkes Antonious (Lead) · Amany Mohamed & Rawan Hossam (Co-Leads)' },
   { track: 'Backend', leads: 'Mohamed Tamer Atwaa Elsayed (Lead)' },
-  { track: 'CS50', leads: 'Mohamed ELSayed (Lead)' },
-  { track: 'Cyber Security', leads: 'Eyad Islam El-Taher (Lead) · Mohamed ElSayed ElAzab (Co-Lead)' },
+  { track: 'CS50', leads: 'Mohamed ELSayed (Lead) · Mohamed Gaber (Co-Lead)' },
+  { track: 'Cyber Security', leads: 'Eyad Islam El-Taher (Lead) · Mohamed ElAzab (Co-Lead)' },
   { track: 'Flutter', leads: 'Mohammed Elshafey (Lead) · Abdelrhman Khaled (Co-Lead)' },
   { track: 'Frontend', leads: 'Mohamed Wael Mohamed (Lead)' },
-  { track: 'Robotics', leads: 'Eman Hitham Mohamed (Lead) · Sara Ahmed Elmesallamy (Co-Lead)' },
+  { track: 'Robotics', leads: 'Eman Hitham Mohamed (Lead) · Sara Ahmed Elmesallamy & Abdalla Mohamed Mesalam (Co-Leads)' },
   { track: 'UI-UX', leads: 'Mazen Abdelrasheed (Lead) · Mohamed Mosbah (Co-Lead)' },
   { track: 'BD', leads: 'Gader Yousry (Lead) · Kareem Yousry (Co-Lead)' },
   { track: 'Network', leads: 'Marwa Ayman (Lead) · Yousef Tamer Nabil (Co-Lead)' },
-  { track: 'Graphic Design', leads: 'Donia Elgohary (Lead)' },
-  { track: 'Marketing', leads: 'Rahma Fathy & Ola Khaled Abdelmonem (Leads)' },
+  { track: 'Graphic Design', leads: 'Menna Mansour Mohamed (Lead)' },
+  { track: 'Marketing', leads: 'Rahma Fathy Abdelfatah (Lead)' },
   { track: 'Video Editing', leads: 'Menna Abdelrahman, Waad Hani Salim & Eman Elghrabawy (Leads)' },
 ];
 
