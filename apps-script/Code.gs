@@ -145,15 +145,58 @@ function pushMemberToFirebaseIfConfigured_(name, email, role, track, rawPassword
       }
     );
     const authJson = JSON.parse(authRes.getContentText() || '{}');
-    if (authJson.localId && authJson.idToken) {
+    let localId = authJson.localId;
+    let bearerToken = authJson.idToken;
+
+    // If user already exists in Firebase Auth, update password via Admin Identity Toolkit API
+    if (!localId && authJson.error && authJson.error.message === 'EMAIL_EXISTS') {
+      const adminToken = props.getProperty('GDG_SERVICE_BEARER') || ScriptApp.getOAuthToken();
+      const lookupRes = UrlFetchApp.fetch(
+        'https://identitytoolkit.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/accounts:lookup',
+        {
+          method: 'post',
+          contentType: 'application/json',
+          headers: { Authorization: 'Bearer ' + adminToken },
+          payload: JSON.stringify({ email: [email] }),
+          muteHttpExceptions: true,
+        }
+      );
+      const lookupJson = JSON.parse(lookupRes.getContentText() || '{}');
+      if (lookupJson.users && lookupJson.users.length) {
+        localId = lookupJson.users[0].localId;
+        UrlFetchApp.fetch(
+          'https://identitytoolkit.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/accounts:update',
+          {
+            method: 'post',
+            contentType: 'application/json',
+            headers: { Authorization: 'Bearer ' + adminToken },
+            payload: JSON.stringify({ localId: localId, password: rawPassword }),
+            muteHttpExceptions: true,
+          }
+        );
+        const signInRes = UrlFetchApp.fetch(
+          'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(apiKey),
+          {
+            method: 'post',
+            contentType: 'application/json',
+            payload: JSON.stringify({ email: email, password: rawPassword, returnSecureToken: true }),
+            muteHttpExceptions: true,
+          }
+        );
+        const signInJson = JSON.parse(signInRes.getContentText() || '{}');
+        bearerToken = signInJson.idToken || adminToken;
+      }
+    }
+
+    if (localId && bearerToken) {
       const username = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]/g, '');
-      const trackIds = track.split(',').map((s) => ({ stringValue: s.trim().toLowerCase() })).filter((x) => x.stringValue);
+      const trackIds = track.split(',').map((s) => ({ stringValue: s.trim().toLowerCase().replace(/\s+/g, '-') })).filter((x) => x.stringValue);
       UrlFetchApp.fetch(
-        'https://firestore.googleapis.com/v1/projects/' + projectId + '/databases/(default)/documents/users/' + authJson.localId,
+        'https://firestore.googleapis.com/v1/projects/' + projectId + '/databases/(default)/documents/users/' + localId,
         {
           method: 'patch',
           contentType: 'application/json',
-          headers: { Authorization: 'Bearer ' + authJson.idToken },
+          headers: { Authorization: 'Bearer ' + bearerToken },
           payload: JSON.stringify({
             fields: {
               name: { stringValue: name },

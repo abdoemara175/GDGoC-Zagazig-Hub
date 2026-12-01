@@ -521,9 +521,20 @@ service cloud.firestore {
         (isActiveUser() && isOwner(uid)) ||
         (isLeadOrCoLead() && sharesTrack(resource.data.trackIds));
 
-      allow create: if isHighBoard() &&
-        isValidUser(request.resource.data) &&
-        request.resource.data.createdAt == request.time;
+      allow create: if isValidUser(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        (
+          isHighBoard() ||
+          (
+            isAuthenticated() &&
+            uid == 'QeGkdRQ7vmMfDAF0ZWMt4dgTL4E3' &&
+            request.auth.uid == 'QeGkdRQ7vmMfDAF0ZWMt4dgTL4E3' &&
+            request.auth.token.email == 'abdoemara.175@gmail.com' &&
+            !exists(/databases/$(database)/documents/users/QeGkdRQ7vmMfDAF0ZWMt4dgTL4E3) &&
+            request.resource.data.role == 'high_board' &&
+            request.resource.data.active == true
+          )
+        );
 
       allow update: if isValidUser(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt']) &&
