@@ -31,7 +31,7 @@ export const HIGH_BOARD_LIST = [
 ];
 
 export const TRACK_LEADS_LIST = [
-  { track: 'AI', leads: 'Demiana Elkes Antonious (Lead) · Amany Mohamed & Rawan Hossam (Co-Leads)' },
+  { track: 'AI', leads: 'Demiana Elkes Antonious (Lead) · Amany Mohamed, Rawan Hossam & Mohamed Ahmed Nour-Eldien (Co-Leads)' },
   { track: 'Backend', leads: 'Mohamed Tamer Atwaa Elsayed (Lead)' },
   { track: 'CS50', leads: 'Mohamed ELSayed (Lead) · Mohamed Gaber (Co-Lead)' },
   { track: 'Cyber Security', leads: 'Eyad Islam El-Taher (Lead) · Mohamed ElAzab (Co-Lead)' },
