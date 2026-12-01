@@ -54,13 +54,33 @@ export default function LoginPage({ onEnterGuest }) {
   };
 
   return (
-    <div className="flex-1 min-h-[calc(100vh-3rem)] flex flex-col items-center justify-center p-4 pt-14 sm:pt-4 relative overflow-hidden">
+    <div className="flex-1 flex items-center justify-center p-3 sm:p-4 relative overflow-hidden">
       {/* Static Season 5 GDG & 17-Track Development Background */}
       <div aria-hidden="true" className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 left-0 w-28 h-28 sm:w-40 sm:h-40 bg-[#EA4335] opacity-90 -translate-x-12 -translate-y-12 rotate-12 border-2 border-[#231f2e]" />
-        <div className="absolute top-0 right-0 w-24 h-24 sm:w-36 sm:h-36 bg-[#FBBC04] opacity-90 translate-x-10 -translate-y-10 -rotate-12 border-2 border-[#231f2e]" />
-        <div className="absolute bottom-0 left-0 w-28 h-28 sm:w-40 sm:h-40 bg-[#34A853] opacity-90 -translate-x-12 translate-y-12 -rotate-6 border-2 border-[#231f2e]" />
-        <div className="absolute bottom-0 right-0 w-32 h-32 sm:w-44 sm:h-44 bg-[#4285F4] opacity-90 translate-x-12 translate-y-12 rotate-12 border-2 border-[#231f2e]" />
+        <div className="absolute top-0 left-0 w-24 h-24 sm:w-40 sm:h-40 bg-[#EA4335] opacity-90 -translate-x-10 -translate-y-10 sm:-translate-x-12 sm:-translate-y-12 rotate-12 border-2 border-[#231f2e]" />
+        <div className="absolute top-0 right-0 w-20 h-20 sm:w-36 sm:h-36 bg-[#FBBC04] opacity-90 translate-x-8 -translate-y-8 sm:translate-x-10 sm:-translate-y-10 -rotate-12 border-2 border-[#231f2e]" />
+        <div className="absolute bottom-0 left-0 w-24 h-24 sm:w-40 sm:h-40 bg-[#34A853] opacity-90 -translate-x-10 translate-y-10 sm:-translate-x-12 sm:translate-y-12 -rotate-6 border-2 border-[#231f2e]" />
+        <div className="absolute bottom-0 right-0 w-28 h-28 sm:w-44 sm:h-44 bg-[#4285F4] opacity-90 translate-x-10 translate-y-10 sm:translate-x-12 sm:translate-y-12 rotate-12 border-2 border-[#231f2e]" />
+
+        {/* Mobile scattered tech icon stickers (top & bottom around the login card, inside viewport) */}
+        <div className="flex md:hidden absolute top-[7%] start-5 w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] items-center justify-center -rotate-12 opacity-70">
+          <Laptop className="w-4 h-4 text-[#34A853]" />
+        </div>
+        <div className="flex md:hidden absolute top-[5%] start-[42%] w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] items-center justify-center rotate-6 opacity-65">
+          <Code2 className="w-4 h-4 text-[#4285F4]" />
+        </div>
+        <div className="flex md:hidden absolute top-[11%] end-20 w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] items-center justify-center -rotate-6 opacity-70">
+          <Cpu className="w-4 h-4 text-[#FBBC04]" />
+        </div>
+        <div className="flex md:hidden absolute bottom-[7%] start-6 w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] items-center justify-center rotate-12 opacity-70">
+          <ShieldCheck className="w-4 h-4 text-[#EA4335]" />
+        </div>
+        <div className="flex md:hidden absolute bottom-[5%] start-[46%] w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] items-center justify-center -rotate-6 opacity-65">
+          <Terminal className="w-4 h-4 text-[#34A853]" />
+        </div>
+        <div className="flex md:hidden absolute bottom-[9%] end-6 w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] items-center justify-center rotate-6 opacity-70">
+          <Smartphone className="w-4 h-4 text-[#4285F4]" />
+        </div>
 
         {/* Paper-craft tech icon stickers (no watermark logo or track text) */}
         <div className="hidden md:flex fixed top-[18%] start-12 w-12 h-12 rounded-2xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[3px_3px_0_#231f2e] items-center justify-center -rotate-12 opacity-65">
@@ -131,46 +151,24 @@ export default function LoginPage({ onEnterGuest }) {
         )}
       </div>
 
-      {/* Mobile-friendly tech icon strip inside phone viewport */}
-      <div aria-hidden="true" className="flex md:hidden items-center justify-center gap-2.5 mb-3 relative z-10 flex-wrap max-w-md">
-        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center -rotate-6">
-          <Laptop className="w-4 h-4 text-[#34A853]" />
-        </div>
-        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center rotate-6">
-          <Code2 className="w-4 h-4 text-[#4285F4]" />
-        </div>
-        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center -rotate-3">
-          <Cpu className="w-4 h-4 text-[#FBBC04]" />
-        </div>
-        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center rotate-6">
-          <ShieldCheck className="w-4 h-4 text-[#EA4335]" />
-        </div>
-        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center -rotate-6">
-          <Terminal className="w-4 h-4 text-[#34A853]" />
-        </div>
-        <div className="w-9 h-9 rounded-xl bg-[var(--paper-sm)] border-2 border-[#231f2e] shadow-[2px_2px_0_#231f2e] flex items-center justify-center rotate-3">
-          <Smartphone className="w-4 h-4 text-[#4285F4]" />
-        </div>
-      </div>
-
-      <div className="paper-card w-full max-w-md p-6 sm:p-7 relative z-10">
-        <div className="flex items-center gap-3 mb-5">
+      <div className="paper-card w-full max-w-md p-5 sm:p-7 relative z-10">
+        <div className="flex items-center gap-3 mb-4 sm:mb-5">
           {/* Circular GDG Zagazig Profile Logo */}
           <img
             src={`${import.meta.env.BASE_URL}media/GDG On Campus Zagazig.jpg`}
             alt="GDG On Campus Zagazig"
-            className="w-16 h-16 rounded-full object-cover border-2 border-[var(--ink)]"
+            className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover border-2 border-[var(--ink)]"
           />
           <div>
-            <h2 className="font-display text-lg leading-tight">{t('brandTitle')}</h2>
+            <h2 className="font-display text-base sm:text-lg leading-tight">{t('brandTitle')}</h2>
             <p className="text-xs font-bold text-[var(--mute)]">{t('brandSubtitle')}</p>
           </div>
         </div>
 
-        <h1 className="font-display text-3xl mb-1">{t('loginTitle')}</h1>
-        <p className="text-sm text-[var(--mute)] mb-5">{t('loginSub')}</p>
+        <h1 className="font-display text-2xl sm:text-3xl mb-1">{t('loginTitle')}</h1>
+        <p className="text-xs sm:text-sm text-[var(--mute)] mb-4 sm:mb-5">{t('loginSub')}</p>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
           <div className="relative">
             <input
               id="login-user"
