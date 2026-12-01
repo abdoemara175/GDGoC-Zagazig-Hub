@@ -39,7 +39,7 @@ function ensureSheet_(tabName, headers) {
   const opsId = props.getProperty('GDG_OPS_SHEET_ID');
   const ss = opsId && !MEMBER_TABS.includes(tabName)
     ? SpreadsheetApp.openById(opsId)
-    : SpreadsheetApp.getActiveSpreadsheet();
+    : SpreadsheetApp.openById('1sak5PC5nBzZaYHkuiI7iihJokCA4azFR_Om_tUSwbp0');
   let sheet = ss.getSheetByName(tabName);
   if (!sheet) {
     sheet = ss.insertSheet(tabName);
@@ -66,12 +66,14 @@ function isValidEmail_(email) {
 /**
  * Run once from Apps Script Editor to install the 2-way onEdit trigger.
  */
-function setupTriggers_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+function setupTriggers() {
+  const membersSs = SpreadsheetApp.openById('1sak5PC5nBzZaYHkuiI7iihJokCA4azFR_Om_tUSwbp0');
+  const opsSs = SpreadsheetApp.openById('1AbUiZxhCZ1qvTXja_VhGAiGU65sdTKveyc1OPQqsVfY');
   ScriptApp.getProjectTriggers().forEach((t) => {
     if (t.getHandlerFunction() === 'onSheetEdit_') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('onSheetEdit_').forSpreadsheet(ss).onEdit().create();
+  ScriptApp.newTrigger('onSheetEdit_').forSpreadsheet(membersSs).onEdit().create();
+  ScriptApp.newTrigger('onSheetEdit_').forSpreadsheet(opsSs).onEdit().create();
 }
 
 /**
