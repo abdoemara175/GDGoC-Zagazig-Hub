@@ -97,15 +97,23 @@ export async function fetchPortalData(user) {
   }
 
   const bestMembers = {};
-  if (isLead) {
-    const targetTracks = fullTrackScope ? TRACKS.map((t) => t.id) : trackIds;
-    await Promise.all(
-      targetTracks.map(async (tid) => {
-        const bmSnap = await getDoc(doc(db, 'tracks', tid, 'private', 'bestMembers'));
-        if (bmSnap.exists()) bestMembers[tid] = bmSnap.data();
-      })
-    );
-  }
+  const bestCoreTeam = {};
+  await Promise.all(
+    TRACKS.map(async (tr) => {
+      try {
+        const bmSnap = await getDoc(doc(db, 'tracks', tr.id, 'private', 'bestMembers'));
+        if (bmSnap.exists()) bestMembers[tr.id] = bmSnap.data();
+      } catch {
+        // Hidden from non-track members when showBestMembers is false
+      }
+      try {
+        const bcSnap = await getDoc(doc(db, 'tracks', tr.id, 'private', 'bestCoreTeam'));
+        if (bcSnap.exists()) bestCoreTeam[tr.id] = bcSnap.data();
+      } catch {
+        // Hidden when showBestMembers is false
+      }
+    })
+  );
 
   let users = [];
   if (fullTrackScope) {
@@ -177,6 +185,7 @@ export async function fetchPortalData(user) {
     progress: progressSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
     feedback,
     bestMembers,
+    bestCoreTeam,
     users,
     supportTickets: ticketsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
     sessionFeedback: evalSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
@@ -374,7 +383,19 @@ export async function saveBestMembers(user, trackId, payload) {
   if (!IS_LIVE) return demoBackend.setBestMembers(user.id, trackId, payload);
   await setDoc(doc(db, 'tracks', trackId, 'private', 'bestMembers'), {
     showBestMembers: Boolean(payload.showBestMembers),
-    bestMemberIds: payload.bestMemberIds.slice(0, 5),
+    bestMemberIds: (payload.bestMemberIds || []).slice(0, 5),
+    bestMemberNames: (payload.bestMemberNames || []).slice(0, 5),
+    updatedBy: user.id,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function saveBestCoreTeam(user, trackId, payload) {
+  if (!IS_LIVE) return demoBackend.setBestCoreTeam(user.id, trackId, payload);
+  await setDoc(doc(db, 'tracks', trackId, 'private', 'bestCoreTeam'), {
+    showBestMembers: Boolean(payload.showBestMembers),
+    bestMemberIds: (payload.bestMemberIds || []).slice(0, 5),
+    bestMemberNames: (payload.bestMemberNames || []).slice(0, 5),
     updatedBy: user.id,
     updatedAt: serverTimestamp(),
   });

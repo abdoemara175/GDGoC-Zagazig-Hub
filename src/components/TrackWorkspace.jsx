@@ -26,7 +26,11 @@ export default function TrackWorkspace({ user, track, data, actions }) {
   const trackMembers = data.users.filter(
     (u) => u.role === 'member' && (u.trackIds || []).includes(track.id)
   );
+  const trackCoreTeam = data.users.filter(
+    (u) => u.role === 'core_team' && (u.trackIds || []).includes(track.id)
+  );
   const bestInfo = data.bestMembers?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
+  const bestCoreInfo = data.bestCoreTeam?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
 
   const handleCreateTask = async (e) => {
     e.preventDefault();
@@ -87,14 +91,27 @@ export default function TrackWorkspace({ user, track, data, actions }) {
         </div>
       </div>
 
-      {/* Best Members (Visible to High Board & Leads ONLY) */}
-      <BestMembersCard
-        trackId={track.id}
-        bestInfo={bestInfo}
-        members={trackMembers}
-        canEdit={true}
-        onSave={actions.saveBestMembers}
-      />
+      {/* Best Members & Best Core Team (Top 5 Ranked) */}
+      <div className="grid lg:grid-cols-2 gap-4">
+        <BestMembersCard
+          trackId={track.id}
+          bestInfo={bestInfo}
+          allBestMap={data.bestMembers || {}}
+          members={trackMembers}
+          canEdit={true}
+          variant="members"
+          onSave={actions.saveBestMembers}
+        />
+        <BestMembersCard
+          trackId={track.id}
+          bestInfo={bestCoreInfo}
+          allBestMap={data.bestCoreTeam || {}}
+          members={trackCoreTeam}
+          canEdit={true}
+          variant="core"
+          onSave={actions.saveBestCoreTeam}
+        />
+      </div>
 
       {user.role === 'lead' && (
         <ApprovalPanel

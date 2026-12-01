@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Trash2, Megaphone, ClipboardList, Info } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import MaterialsCard from './MaterialsCard';
+import BestMembersCard from './BestMembersCard';
 
 export default function CoreTeamDashboard({ user, track, data, actions }) {
   const { t } = useLanguage();
@@ -14,6 +15,11 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
   const announcements = data.announcements.filter(
     (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
   );
+  const trackMembers = (data.users || []).filter(
+    (u) => u.role === 'member' && (u.trackIds || []).includes(track.id)
+  );
+  const bestInfo = data.bestMembers?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
+  const bestCoreInfo = data.bestCoreTeam?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
 
   const handleCreateTask = async (e) => {
     e.preventDefault();
@@ -38,6 +44,28 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
       <div className="paper-card p-4 bg-[#fff8dc] dark:bg-[#2a2438] border-s-8 border-s-[#FBBC04] flex items-center gap-3">
         <Info className="w-5 h-5 text-[#e8a317] shrink-0" />
         <p className="text-sm font-bold">{t('coreTeamNote')}</p>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <BestMembersCard
+          trackId={track.id}
+          bestInfo={bestInfo}
+          allBestMap={data.bestMembers || {}}
+          members={trackMembers}
+          canEdit={true}
+          variant="members"
+          onSave={actions.saveBestMembers}
+        />
+        {bestCoreInfo.showBestMembers && (bestCoreInfo.bestMemberIds || []).length > 0 && (
+          <BestMembersCard
+            trackId={track.id}
+            bestInfo={bestCoreInfo}
+            allBestMap={data.bestCoreTeam || {}}
+            members={(data.users || []).filter((u) => u.role === 'core_team' && (u.trackIds || []).includes(track.id))}
+            canEdit={false}
+            variant="core"
+          />
+        )}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-5 items-start">

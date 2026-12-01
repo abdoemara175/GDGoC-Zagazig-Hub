@@ -579,7 +579,7 @@ export class DemoBackend {
     this.save(db);
   }
 
-  setBestMembers(uid, trackId, { showBestMembers, bestMemberIds }) {
+  setBestMembers(uid, trackId, { showBestMembers, bestMemberIds, bestMemberNames = [] }) {
     const db = this.load();
     const user = this._requireUser(db, uid);
     if (!this._isLeadOrBoard(user) || !this._canAccessTrack(user, trackId)) {
@@ -587,7 +587,19 @@ export class DemoBackend {
     }
     if (bestMemberIds.length > 5) throw new Error('MAX_FIVE_BEST_MEMBERS');
     db.bestMembers = db.bestMembers || {};
-    db.bestMembers[trackId] = { showBestMembers: Boolean(showBestMembers), bestMemberIds };
+    db.bestMembers[trackId] = { showBestMembers: Boolean(showBestMembers), bestMemberIds, bestMemberNames };
+    this.save(db);
+  }
+
+  setBestCoreTeam(uid, trackId, { showBestMembers, bestMemberIds, bestMemberNames = [] }) {
+    const db = this.load();
+    const user = this._requireUser(db, uid);
+    if (!this._isLeadOrBoard(user) || !this._canAccessTrack(user, trackId)) {
+      throw new Error('FORBIDDEN');
+    }
+    if (bestMemberIds.length > 5) throw new Error('MAX_FIVE_BEST_MEMBERS');
+    db.bestCoreTeam = db.bestCoreTeam || {};
+    db.bestCoreTeam[trackId] = { showBestMembers: Boolean(showBestMembers), bestMemberIds, bestMemberNames };
     this.save(db);
   }
 

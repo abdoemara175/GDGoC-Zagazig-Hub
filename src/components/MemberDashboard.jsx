@@ -3,6 +3,7 @@ import { ClipboardList, MessageSquare, Megaphone, ExternalLink, AlertTriangle, U
 import { useLanguage } from '../context/LanguageContext';
 import { safeHttpUrl } from '../utils/urlSafety';
 import MaterialsCard from './MaterialsCard';
+import BestMembersCard from './BestMembersCard';
 
 const STATUSES = ['To do', 'In progress', 'Done'];
 const SAFE_EXT_RE = /\.(png|jpe?g|webp|pdf|zip|txt|md)$/i;
@@ -27,6 +28,8 @@ export default function MemberDashboard({ user, track, data, actions }) {
     (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
   );
   const myFeedback = data.feedback.filter((f) => f.trackId === track.id && f.studentId === user.id);
+  const bestInfo = data.bestMembers?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
+  const bestCoreInfo = data.bestCoreTeam?.[track.id] || { showBestMembers: false, bestMemberIds: [] };
 
   const getProgress = (taskId) =>
     data.progress.find((x) => x.taskId === taskId && x.studentId === user.id) || {
@@ -88,6 +91,31 @@ export default function MemberDashboard({ user, track, data, actions }) {
           <p className="text-xs font-bold text-[var(--mute)]">{t('studentNote')}</p>
         </div>
       </div>
+
+      {(bestInfo.showBestMembers || bestCoreInfo.showBestMembers || Object.keys(data.bestMembers || {}).length > 0) && (
+        <div className="grid lg:grid-cols-2 gap-4">
+          {bestInfo.showBestMembers && (
+            <BestMembersCard
+              trackId={track.id}
+              bestInfo={bestInfo}
+              allBestMap={data.bestMembers || {}}
+              members={[]}
+              canEdit={false}
+              variant="members"
+            />
+          )}
+          {bestCoreInfo.showBestMembers && (
+            <BestMembersCard
+              trackId={track.id}
+              bestInfo={bestCoreInfo}
+              allBestMap={data.bestCoreTeam || {}}
+              members={[]}
+              canEdit={false}
+              variant="core"
+            />
+          )}
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-3 gap-5 items-start">
         <section className="paper-card p-5 lg:col-span-2 space-y-3">

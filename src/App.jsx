@@ -15,6 +15,7 @@ import {
   deleteMaterial,
   addFeedback,
   saveBestMembers,
+  saveBestCoreTeam,
   provisionUser,
   toggleUserActive,
   updateUserTracks,
@@ -131,6 +132,7 @@ function PortalShell() {
     deleteMaterial: async (id) => { await deleteMaterial(user, id); await refresh(); notify('Material deleted'); },
     addFeedback: async (p) => { await addFeedback(user, p); await refresh(); notify('Feedback saved'); },
     saveBestMembers: async (tid, p) => { await saveBestMembers(user, tid, p); await refresh(); notify('Best Members updated'); },
+    saveBestCoreTeam: async (tid, p) => { await saveBestCoreTeam(user, tid, p); await refresh(); notify('Best Core Team updated'); },
     createUser: async (p) => { const r = await provisionUser(user, p); await refresh(); notify('User provisioned'); return r; },
     toggleUserActive: async (id, active) => { await toggleUserActive(user, id, active); await refresh(); notify('Account status updated'); },
     updateUserTracks: async (id, trackIds) => { await updateUserTracks(user, id, trackIds); await refresh(); notify('Tracks updated'); },
@@ -171,18 +173,17 @@ function PortalShell() {
           {t('sessionsTab')}
         </button>
 
-        <button
-          type="button"
-          onClick={() => setTab('workspace')}
-          className={`paper-btn px-4 py-2 text-sm ${
-            tab === 'workspace' ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper-sm)]'
-          }`}
-        >
-          {user.role === 'high_board' ? t('overview') : activeTrack.name}
-        </button>
-
-        {user.role !== 'high_board' &&
-          allowedTracks.length > 1 &&
+        {user.role === 'high_board' || allowedTracks.length <= 1 ? (
+          <button
+            type="button"
+            onClick={() => setTab('workspace')}
+            className={`paper-btn px-4 py-2 text-sm ${
+              tab === 'workspace' ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper-sm)]'
+            }`}
+          >
+            {user.role === 'high_board' ? t('overview') : activeTrack.name}
+          </button>
+        ) : (
           allowedTracks.map((tr) => (
             <button
               key={tr.id}
@@ -191,13 +192,14 @@ function PortalShell() {
                 setSelectedTrackId(tr.id);
                 setTab('workspace');
               }}
-              className={`paper-btn px-3 py-2 text-sm ${
-                tab === 'workspace' && activeTrack.id === tr.id ? 'bg-[#34A853] text-white' : 'bg-[var(--paper-sm)]'
+              className={`paper-btn px-3.5 py-2 text-sm ${
+                tab === 'workspace' && activeTrack.id === tr.id ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper-sm)]'
               }`}
             >
               {tr.name}
             </button>
-          ))}
+          ))
+        )}
       </div>
 
       {tab === 'sessions' ? (

@@ -28,11 +28,12 @@ service cloud.firestore {
     //   - order: number (required, 0..1000)
     //   - active: bool (required)
     //
-    // Subcollection: tracks/{trackId}/private/bestMembers
-    // Document ID: bestMembers (fixed singleton doc per track)
+    // Subcollection: tracks/{trackId}/private/bestMembers & tracks/{trackId}/private/bestCoreTeam
+    // Document ID: bestMembers | bestCoreTeam (fixed singleton docs per track)
     // Fields:
     //   - showBestMembers: bool (required)
-    //   - bestMemberIds: list<string> (required, max 10 items)
+    //   - bestMemberIds: list<string> (required, max 5 items)
+    //   - bestMemberNames: list<string> (optional, max 5 items)
     //   - updatedAt: timestamp (optional)
     //   - updatedBy: string (optional, 1..128 chars)
     //
@@ -341,11 +342,12 @@ service cloud.firestore {
 
     function isValidBestMembers(data) {
       return hasOnlyAllowedFields([
-          'showBestMembers', 'bestMemberIds', 'updatedAt', 'updatedBy'
+          'showBestMembers', 'bestMemberIds', 'bestMemberNames', 'updatedAt', 'updatedBy'
         ]) &&
         hasRequiredFields(['showBestMembers', 'bestMemberIds']) &&
         data.showBestMembers is bool &&
-        isValidList(data.bestMemberIds, 10) &&
+        isValidList(data.bestMemberIds, 5) &&
+        (!('bestMemberNames' in data) || isValidList(data.bestMemberNames, 5)) &&
         (!('updatedAt' in data) || data.updatedAt is timestamp) &&
         isValidOptionalString('updatedBy', 1, 128);
     }
@@ -656,12 +658,34 @@ service cloud.firestore {
 
       allow delete: if isHighBoard();
 
-      // Private Best Members spotlight: strictly High Board, track Lead/Co-Lead,
-      // and HR Core Team covering the track. Zero access for non-HR core_team and member.
+      // Private Best Members spotlight: managed by High Board, track Lead/Co-Lead,
+      // HR Core Team covering the track, or Technical Core Team on their own track;
+      // readable by active users when showBestMembers is published (true).
       match /private/bestMembers {
         allow read: if isHighBoard() ||
           (isLeadOrCoLead() && hasTrack(trackId)) ||
+          hrCoreCoversTrack(trackId) ||
+          (isCoreTeam() && isTechnicalTrack(trackId) && hasTrack(trackId)) ||
+          (isActiveUser() && resource.data.showBestMembers == true);
+
+        allow create, update: if (isHighBoard() ||
+            (isLeadOrCoLead() && hasTrack(trackId)) ||
+            hrCoreCoversTrack(trackId) ||
+            (isCoreTeam() && isTechnicalTrack(trackId) && hasTrack(trackId))) &&
+          isValidBestMembers(request.resource.data);
+
+        allow delete: if isHighBoard() ||
+          (isLeadOrCoLead() && hasTrack(trackId)) ||
           hrCoreCoversTrack(trackId);
+      }
+
+      // Private Best Core Team spotlight: managed ONLY by High Board, track Lead/Co-Lead,
+      // and HR Core Team covering the track; readable by active users when published.
+      match /private/bestCoreTeam {
+        allow read: if isHighBoard() ||
+          (isLeadOrCoLead() && hasTrack(trackId)) ||
+          hrCoreCoversTrack(trackId) ||
+          (isActiveUser() && resource.data.showBestMembers == true);
 
         allow create, update: if (isHighBoard() ||
             (isLeadOrCoLead() && hasTrack(trackId)) ||
