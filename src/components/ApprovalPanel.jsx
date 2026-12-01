@@ -1,8 +1,9 @@
 import { CheckSquare, Square, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { TRACK_MAP } from '../config/tracks';
 
 export default function ApprovalPanel({ currentUser, users = [], onToggleActive }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
 
   const list = users.filter((u) => {
     if (u.id === currentUser.id) return false;
@@ -39,7 +40,12 @@ export default function ApprovalPanel({ currentUser, users = [], onToggleActive 
             <div className="min-w-0">
               <div className="font-extrabold text-sm truncate">{u.name}</div>
               <div className="text-[11px] font-bold text-[var(--mute)] truncate">
-                {u.title || u.role} · {(u.trackIds || []).slice(0, 2).join(', ')}
+                {u.role === 'high_board'
+                  ? u.title || t('role_high_board')
+                  : `${(u.trackIds || [])
+                      .slice(0, 2)
+                      .map((tid) => TRACK_MAP[tid]?.name || tid)
+                      .join(', ')} (${t(`role_${u.role}`)})`}
               </div>
             </div>
             {u.active ? (
