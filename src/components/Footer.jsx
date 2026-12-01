@@ -2,13 +2,13 @@ import { ExternalLink } from 'lucide-react';
 import { CHAPTER_INFO } from '../config/guestData';
 import { useLanguage } from '../context/LanguageContext';
 
-export default function Footer() {
+export default function Footer({ extraBottomPad = false }) {
   const { lang } = useLanguage();
   const info = CHAPTER_INFO[lang] || CHAPTER_INFO.en;
 
   return (
     <footer className="mt-10 border-t-2 border-[var(--ink)] bg-[var(--paper-card)] w-full">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 ${extraBottomPad ? 'pb-20 sm:pb-16' : 'pb-6 sm:pb-8'}`}>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
           <div className="md:col-span-2 space-y-2.5 text-center sm:text-start">
             <div className="flex flex-col sm:flex-row items-center gap-2.5">

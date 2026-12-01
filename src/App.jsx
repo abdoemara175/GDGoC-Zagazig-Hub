@@ -239,7 +239,7 @@ function PortalShell() {
         </div>
       )}
       </main>
-      <Footer />
+      <Footer extraBottomPad />
     </div>
   );
 }
