@@ -912,6 +912,7 @@ export default function HighBoardDashboard({
         }}
         onToggleActive={actions.toggleUserActive}
         onBatchToggleActive={actions.batchToggleUserActive}
+        onSyncPhones={actions.batchUpdateUserPhones}
         onSendBatchEmail={handleBatchPortalEmail}
       />
 

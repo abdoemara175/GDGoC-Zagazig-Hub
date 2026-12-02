@@ -531,6 +531,19 @@ export async function batchToggleUserActive(
   );
 }
 
+export async function batchUpdateUserPhones(actorUser, updates = []) {
+  if (!IS_LIVE) {
+    for (const { id, phone } of updates) {
+      demoBackend.updateUserPhone?.(actorUser.id, id, phone);
+    }
+    return updates.length;
+  }
+  const results = await Promise.allSettled(
+    updates.map(({ id, phone }) => updateDoc(doc(db, 'users', id), { phone: String(phone).trim() }))
+  );
+  return results.filter((r) => r.status === 'fulfilled').length;
+}
+
 export async function updateUserTracks(actorUser, targetUserId, trackIds) {
   if (!IS_LIVE) return demoBackend.updateUserTracks(actorUser.id, targetUserId, trackIds);
   const clean = Array.from(new Set((trackIds || []).map((t) => String(t).trim()).filter(Boolean)));

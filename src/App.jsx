@@ -19,6 +19,7 @@ import {
   provisionUser,
   toggleUserActive,
   batchToggleUserActive,
+  batchUpdateUserPhones,
   updateUserTracks,
   createSupportTicket,
   resolveSupportTicket,
@@ -203,6 +204,12 @@ function PortalShell() {
       await batchToggleUserActive(user, ids, active, fired, emailSent);
       await refresh();
       notify(active ? 'Accounts activated!' : 'Accounts deactivated');
+    },
+    batchUpdateUserPhones: async (updates) => {
+      const count = await batchUpdateUserPhones(user, updates);
+      await refresh();
+      notify(`Synced phones for ${count} account(s)`);
+      return count;
     },
     updateUserTracks: async (id, trackIds) => { await updateUserTracks(user, id, trackIds); await refresh(); notify('Tracks updated'); },
     createTicket: async (p) => { await createSupportTicket(user, p); await refresh(); notify('Ticket sent to High Board & HR'); },

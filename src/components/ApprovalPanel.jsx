@@ -139,6 +139,7 @@ export default function ApprovalPanel({
   onReviewJoinRequest,
   onToggleActive,
   onBatchToggleActive,
+  onSyncPhones,
   onSendBatchEmail,
 }) {
   const { lang, t } = useLanguage();
@@ -154,6 +155,10 @@ export default function ApprovalPanel({
   const [remainingQuota, setRemainingQuota] = useState(() => getRemainingEmailQuota());
   const [inspectedUser, setInspectedUser] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [showPhoneSync, setShowPhoneSync] = useState(false);
+  const [phoneCsvText, setPhoneCsvText] = useState('');
+
+  const missingPhoneCount = baseList.filter((u) => !u.phone).length;
 
   useEffect(() => {
     if (!inspectedUser) return undefined;
@@ -331,6 +336,44 @@ export default function ApprovalPanel({
           : `Re-activated ${count} account(s) and moved to Active table.`
       );
       setFiredChecked([]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePhoneSyncSubmit = async (e) => {
+    e.preventDefault();
+    if (!onSyncPhones || !phoneCsvText.trim()) return;
+    const byEmail = new Map(
+      baseList.map((u) => [String(u.email || '').trim().toLowerCase(), u])
+    );
+    const updates = [];
+    for (const line of phoneCsvText.split(/\r?\n/)) {
+      const parts = line.split(/[,\t;]+/).map((s) => s.trim()).filter(Boolean);
+      const emailPart = parts.find((p) => p.includes('@'))?.toLowerCase();
+      const phonePart = parts.find((p) => /\d{7,}/.test(p.replace(/\D/g, '')));
+      if (emailPart && phonePart && byEmail.has(emailPart)) {
+        updates.push({ id: byEmail.get(emailPart).id, phone: phonePart });
+      }
+    }
+    if (updates.length === 0) {
+      setConfirmBanner(
+        lang === 'ar'
+          ? 'لم يتم العثور على إيميلات مطابقة في النص المدخل.'
+          : 'No matching emails + phone numbers found in pasted text.'
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const count = await onSyncPhones(updates);
+      setConfirmBanner(
+        lang === 'ar'
+          ? `تم تحديث رقم التليفون لـ ${count} حساب بنجاح!`
+          : `Synced phone numbers for ${count} account(s)!`
+      );
+      setPhoneCsvText('');
+      setShowPhoneSync(false);
     } finally {
       setBusy(false);
     }
@@ -574,8 +617,45 @@ export default function ApprovalPanel({
             >
               {lang === 'ar' ? 'إلغاء' : 'Clear'}
             </button>
+            {onSyncPhones && (
+              <button
+                type="button"
+                onClick={() => setShowPhoneSync((v) => !v)}
+                className="paper-btn bg-[#FBBC04] text-[#231f2e] px-2.5 py-1 text-xs"
+              >
+                {lang === 'ar'
+                  ? `مزامنة الأرقام (${missingPhoneCount} بدون رقم)`
+                  : `Sync Phones (${missingPhoneCount} missing)`}
+              </button>
+            )}
           </div>
         </div>
+
+        {showPhoneSync && onSyncPhones && (
+          <form onSubmit={handlePhoneSyncSubmit} className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2">
+            <div className="text-xs font-extrabold">
+              {lang === 'ar'
+                ? 'الصق الإيميل ورقم التليفون من الشيت (كل سطر: email, phone أو انسخ الأعمدة مباشرة من Google Sheets):'
+                : 'Paste Email & Phone from Sheet (one per line: email, phone or copy-paste columns from Google Sheets):'}
+            </div>
+            <textarea
+              rows={4}
+              dir="ltr"
+              value={phoneCsvText}
+              onChange={(e) => setPhoneCsvText(e.target.value)}
+              placeholder={'user1@gmail.com, 01012345678\nuser2@gmail.com\t01198765432'}
+              className="w-full border border-[var(--ink)] rounded-lg p-2 text-xs font-mono bg-[var(--paper)] text-[var(--ink)]"
+            />
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setShowPhoneSync(false)} className="paper-btn bg-[var(--paper)] px-3 py-1 text-xs">
+                {t('cancel')}
+              </button>
+              <button type="submit" disabled={busy} className="paper-btn bg-[#34A853] text-white px-3 py-1 text-xs">
+                {t('save')}
+              </button>
+            </div>
+          </form>
+        )}
 
         {renderUserGrid(approvalList, approvalChecked, setApprovalChecked, 'bg-amber-500', 'bg-[var(--paper-sm)]')}
 

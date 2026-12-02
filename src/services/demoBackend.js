@@ -668,6 +668,16 @@ export class DemoBackend {
     this.save(db);
   }
 
+  updateUserPhone(uid, targetUserId, phone) {
+    const db = this.load();
+    const actor = this._requireUser(db, uid);
+    if (actor.role !== 'high_board') throw new Error('FORBIDDEN');
+    const target = db.users.find((u) => u.id === targetUserId);
+    if (!target) return;
+    target.phone = String(phone || '').trim();
+    this.save(db);
+  }
+
   updateUserTracks(uid, targetUserId, trackIds) {
     const db = this.load();
     const actor = this._requireUser(db, uid);
