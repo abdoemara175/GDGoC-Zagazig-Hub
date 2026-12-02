@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckSquare,
   Square,
@@ -12,6 +12,9 @@ import {
   Clock,
   CheckCircle2,
   RotateCcw,
+  Eye,
+  X,
+  Copy,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACKS, TRACK_MAP } from '../config/tracks';
@@ -146,6 +149,17 @@ export default function ApprovalPanel({
   const [progressText, setProgressText] = useState('');
   const [confirmBanner, setConfirmBanner] = useState('');
   const [remainingQuota, setRemainingQuota] = useState(() => getRemainingEmailQuota());
+  const [inspectedUser, setInspectedUser] = useState(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  useEffect(() => {
+    if (!inspectedUser) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setInspectedUser(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [inspectedUser]);
 
   const baseList = users.filter((u) => {
     if (u.id === currentUser.id) return false;
@@ -163,7 +177,7 @@ export default function ApprovalPanel({
       return false;
     }
     if (q) {
-      const hay = `${u.name || ''} ${u.email || ''} ${u.title || ''}`.toLowerCase();
+      const hay = `${u.name || ''} ${u.email || ''} ${u.title || ''} ${u.phone || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -211,11 +225,11 @@ export default function ApprovalPanel({
     }
   };
 
-  const handleSlideActivate = async () => {
+  const handleSlideActivateAndEmail = async () => {
     if (!checkedIds.length || busy) return;
     setBusy(true);
     setConfirmBanner('');
-    setProgressText(lang === 'ar' ? 'جاري التفعيل...' : 'Activating accounts...');
+    setProgressText(lang === 'ar' ? 'جاري التفعيل والإرسال...' : 'Activating & Emailing...');
     try {
       const targets = baseList.filter((u) => checkedIds.includes(u.id));
       await runBatchStatus(checkedIds, true, false);
@@ -233,8 +247,8 @@ export default function ApprovalPanel({
       }
       setConfirmBanner(
         lang === 'ar'
-          ? `تم التأكيد: تفعيل ${targets.length} حساب وإرسال ${sentCount} إيميل بنجاح! تم نقلهم لتبويب Active.`
-          : `Confirmed: Activated ${targets.length} account(s) & sent ${sentCount} email(s)! Moved to Active tab.`
+          ? `تم التأكيد: تفعيل ${targets.length} حساب وإرسال ${sentCount} إيميل بنجاح! الحسابات موجودة الآن في تبويب Active.`
+          : `Confirmed: Activated ${targets.length} account(s) & sent ${sentCount} email(s)! Accounts are in Active tab.`
       );
       setCheckedIds([]);
     } catch (err) {
@@ -355,7 +369,7 @@ export default function ApprovalPanel({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={lang === 'ar' ? 'بحث بالاسم أو الإيميل...' : 'Search by name or email...'}
+            placeholder={lang === 'ar' ? 'بحث بالاسم أو الإيميل أو التليفون...' : 'Search by name, email, or phone...'}
             className="w-full border border-[var(--ink)] rounded-lg ps-8 pe-2.5 py-1.5 text-xs font-bold bg-[var(--paper)] text-[var(--ink)]"
           />
         </div>
@@ -444,12 +458,9 @@ export default function ApprovalPanel({
           {visibleList.map((u) => {
             const isChecked = checkedIds.includes(u.id);
             return (
-              <button
+              <div
                 key={u.id}
-                type="button"
-                onClick={() => toggleChecked(u.id)}
-                aria-pressed={isChecked}
-                className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center gap-2.5 text-start transition cursor-pointer ${
+                className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center gap-2 transition ${
                   isChecked
                     ? 'ring-2 ring-[#4285F4] bg-blue-50/70 dark:bg-blue-950/30'
                     : subTab === 'active'
@@ -459,14 +470,28 @@ export default function ApprovalPanel({
                     : 'bg-[var(--paper-sm)]'
                 }`}
               >
-                <span className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)]">
+                <button
+                  type="button"
+                  onClick={() => toggleChecked(u.id)}
+                  aria-label={`Select ${u.name}`}
+                  aria-pressed={isChecked}
+                  className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
+                >
                   {isChecked ? (
                     <CheckSquare className="w-4 h-4 text-[#4285F4]" />
                   ) : (
                     <Square className="w-4 h-4 text-[var(--mute)]" />
                   )}
-                </span>
-                <div className="min-w-0 flex-1">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopiedEmail(false);
+                    setInspectedUser(u);
+                  }}
+                  className="min-w-0 flex-1 text-start cursor-pointer hover:opacity-80"
+                  title={lang === 'ar' ? 'عرض تفاصيل الحساب' : 'View account details'}
+                >
                   <div className="font-extrabold text-sm truncate flex items-center gap-1.5">
                     <span
                       className={`inline-block w-2 h-2 rounded-full shrink-0 ${
@@ -487,8 +512,19 @@ export default function ApprovalPanel({
                           .map((tid) => TRACK_MAP[tid]?.name || tid)
                           .join(', ')} (${t(`role_${u.role}`)})`}
                   </div>
-                </div>
-              </button>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopiedEmail(false);
+                    setInspectedUser(u);
+                  }}
+                  aria-label={`Details for ${u.name}`}
+                  className="shrink-0 p-1.5 rounded-lg border border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[#FBBC04]"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                </button>
+              </div>
             );
           })}
         </div>
@@ -507,7 +543,7 @@ export default function ApprovalPanel({
                 ? `اسحب لتفعيل وإرسال الإيميل (${checkedIds.length}) →`
                 : `Slide to Activate & Email (${checkedIds.length}) →`
             }
-            onComplete={handleSlideActivate}
+            onComplete={handleSlideActivateAndEmail}
           />
           {onSendBatchEmail && (
             <div className="text-[10px] font-bold text-[var(--mute)] text-end">
@@ -520,7 +556,28 @@ export default function ApprovalPanel({
       )}
 
       {checkedIds.length > 0 && subTab === 'active' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)]">
+        <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2.5">
+          {onSendBatchEmail && (
+            <>
+              <SlideToActivateButton
+                count={checkedIds.length}
+                lang={lang}
+                busy={busy}
+                labelBusy={progressText || (lang === 'ar' ? 'جاري إرسال الإيميلات...' : 'Sending Portal Emails...')}
+                labelIdle={
+                  lang === 'ar'
+                    ? `اسحب لإرسال إيميل البوابة (${checkedIds.length}) →`
+                    : `Slide to Send Portal Email (${checkedIds.length}) →`
+                }
+                onComplete={handleSlideActivateAndEmail}
+              />
+              <div className="text-[10px] font-bold text-[var(--mute)] text-end">
+                {lang === 'ar'
+                  ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
+                  : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
+              </div>
+            </>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -560,6 +617,90 @@ export default function ApprovalPanel({
         >
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#16a34a]" />
           <span>{confirmBanner}</span>
+        </div>
+      )}
+
+      {/* User Account Details Modal */}
+      {inspectedUser && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setInspectedUser(null)}
+        >
+          <div
+            className="paper-card w-full max-w-md p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b-2 border-dashed border-[var(--ink)]/20 pb-2">
+              <h4 className="font-display text-lg">
+                {lang === 'ar' ? 'تفاصيل الحساب' : 'Account Details'}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setInspectedUser(null)}
+                aria-label="Close"
+                className="paper-btn bg-[var(--paper-sm)] p-1.5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2 text-xs font-bold">
+              <div>
+                <span className="text-[var(--mute)]">{lang === 'ar' ? 'الاسم:' : 'Name:'} </span>
+                <span className="font-extrabold text-sm">{inspectedUser.name}</span>
+              </div>
+              <div>
+                <span className="text-[var(--mute)]">{lang === 'ar' ? 'اسم المستخدم:' : 'Username:'} </span>
+                <span dir="ltr">{inspectedUser.username || '—'}</span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[var(--mute)]">{lang === 'ar' ? 'الإيميل:' : 'Email:'}</span>
+                <span dir="ltr" className="font-extrabold">{inspectedUser.email || '—'}</span>
+                {inspectedUser.email && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(inspectedUser.email).catch(() => {});
+                      setCopiedEmail(true);
+                    }}
+                    className="paper-btn bg-[var(--paper-sm)] px-2 py-0.5 text-[10px] inline-flex items-center gap-1"
+                  >
+                    <Copy className="w-3 h-3" />
+                    {copiedEmail ? (lang === 'ar' ? 'تم النسخ' : 'Copied') : (lang === 'ar' ? 'نسخ' : 'Copy')}
+                  </button>
+                )}
+              </div>
+              <div>
+                <span className="text-[var(--mute)]">{lang === 'ar' ? 'رقم التليفون:' : 'Phone:'} </span>
+                <span dir="ltr">{inspectedUser.phone || '—'}</span>
+              </div>
+              <div>
+                <span className="text-[var(--mute)]">{lang === 'ar' ? 'المنصب / الدور:' : 'Position / Role:'} </span>
+                <span>{inspectedUser.title || t(`role_${inspectedUser.role}`)}</span>
+              </div>
+              <div>
+                <span className="text-[var(--mute)]">{lang === 'ar' ? 'التراك / اللجنة:' : 'Track / Committee:'} </span>
+                <span>
+                  {(inspectedUser.trackIds || [])
+                    .map((tid) => TRACK_MAP[tid]?.name || tid)
+                    .join(', ') || '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--mute)]">{lang === 'ar' ? 'الحالة:' : 'Status:'} </span>
+                <span
+                  className={`inline-block px-2 py-0.5 rounded-full border border-[var(--ink)] text-[10px] font-extrabold ${
+                    inspectedUser.active
+                      ? 'bg-[#34A853] text-white'
+                      : inspectedUser.fired
+                      ? 'bg-[#EA4335] text-white'
+                      : 'bg-[#FBBC04] text-[#231f2e]'
+                  }`}
+                >
+                  {inspectedUser.active ? 'Active' : inspectedUser.fired ? 'Fired / Deactivated' : 'Pending'}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </section>
