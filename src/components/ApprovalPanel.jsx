@@ -4,10 +4,10 @@ import {
   Square,
   ShieldCheck,
   Search,
-  Send,
   CheckCheck,
   ChevronsRight,
   PowerOff,
+  UserCheck,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACKS, TRACK_MAP } from '../config/tracks';
@@ -22,7 +22,8 @@ const ROLE_FILTERS = ['high_board', 'lead', 'co_lead', 'core_team', 'member'];
 
 function SlideToActivateButton({ count, lang, busy, onComplete }) {
   const trackRef = useRef(null);
-  const [progress, setProgress] = useState(0); // 0 to 1
+  const completedRef = useRef(false);
+  const [progress, setProgress] = useState(0);
   const [dragging, setDragging] = useState(false);
 
   const updateFromClientX = (clientX) => {
@@ -37,27 +38,46 @@ function SlideToActivateButton({ count, lang, busy, onComplete }) {
     return clamped;
   };
 
+  const triggerComplete = async () => {
+    if (completedRef.current || busy) return;
+    completedRef.current = true;
+    setDragging(false);
+    setProgress(1);
+    try {
+      await onComplete();
+    } finally {
+      setProgress(0);
+      completedRef.current = false;
+    }
+  };
+
   const handlePointerDown = (e) => {
     if (busy) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    completedRef.current = false;
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {}
     setDragging(true);
     updateFromClientX(e.clientX);
   };
 
   const handlePointerMove = (e) => {
-    if (!dragging || busy) return;
-    updateFromClientX(e.clientX);
+    if (!dragging || busy || completedRef.current) return;
+    const val = updateFromClientX(e.clientX);
+    if (val >= 0.88) {
+      triggerComplete();
+    }
   };
 
   const handlePointerUp = async (e) => {
-    if (!dragging || busy) return;
+    if (!dragging || busy || completedRef.current) return;
     setDragging(false);
     const finalVal = updateFromClientX(e.clientX);
-    if (finalVal >= 0.85) {
-      setProgress(1);
-      await onComplete();
+    if (finalVal >= 0.72) {
+      await triggerComplete();
+    } else {
+      setProgress(0);
     }
-    setProgress(0);
   };
 
   return (
@@ -76,9 +96,7 @@ function SlideToActivateButton({ count, lang, busy, onComplete }) {
       aria-valuenow={Math.round(progress * 100)}
       onKeyDown={async (e) => {
         if (e.key === 'Enter' && !busy) {
-          setProgress(1);
-          await onComplete();
-          setProgress(0);
+          await triggerComplete();
         }
       }}
       onPointerDown={handlePointerDown}
@@ -90,12 +108,10 @@ function SlideToActivateButton({ count, lang, busy, onComplete }) {
       }}
       className="relative h-12 w-full rounded-full border-2 border-[var(--ink)] bg-[var(--paper)] shadow-[3px_3px_0_var(--ink)] overflow-hidden select-none touch-none cursor-grab active:cursor-grabbing flex items-center justify-center"
     >
-      {/* Green fill */}
       <div
         className="absolute inset-y-0 left-0 bg-[#34A853] transition-[width] duration-75"
         style={{ width: `calc(${progress * 100}% + ${progress > 0 ? 24 : 0}px)` }}
       />
-      {/* Label */}
       <span
         className={`relative z-10 text-xs sm:text-sm font-extrabold tracking-wide pointer-events-none ${
           progress > 0.45 ? 'text-white' : 'text-[var(--ink)]'
@@ -106,10 +122,9 @@ function SlideToActivateButton({ count, lang, busy, onComplete }) {
             ? 'جاري التفعيل والإرسال...'
             : 'Activating & Emailing...'
           : lang === 'ar'
-          ? `اسحب لتفعيل وإرسال الإيميل (${count}) ←`
+          ? `اسحب لتفعيل وإرسال الإيميل (${count}) →`
           : `Slide to Activate & Email (${count}) →`}
       </span>
-      {/* Draggable Thumb */}
       <div
         className="absolute top-1 z-20 w-9 h-9 rounded-full border-2 border-[var(--ink)] bg-[#34A853] text-white flex items-center justify-center shadow-[2px_2px_0_var(--ink)] pointer-events-none"
         style={{ left: `calc(4px + ${progress} * (100% - 44px))` }}
@@ -130,7 +145,8 @@ export default function ApprovalPanel({
   const [search, setSearch] = useState('');
   const [roleFilters, setRoleFilters] = useState([]);
   const [trackFilters, setTrackFilters] = useState([]);
-  const [checkedIds, setCheckedIds] = useState([]);
+  const [pendingCheckedIds, setPendingCheckedIds] = useState([]);
+  const [approvedCheckedIds, setApprovedCheckedIds] = useState([]);
   const [busy, setBusy] = useState(false);
   const [batchMsg, setBatchMsg] = useState('');
   const [remainingQuota, setRemainingQuota] = useState(() => getRemainingEmailQuota());
@@ -145,7 +161,7 @@ export default function ApprovalPanel({
   if (baseList.length === 0) return null;
 
   const q = search.trim().toLowerCase();
-  const list = baseList.filter((u) => {
+  const filteredList = baseList.filter((u) => {
     if (roleFilters.length > 0 && !roleFilters.includes(u.role)) return false;
     if (trackFilters.length > 0 && !(u.trackIds || []).some((tid) => trackFilters.includes(tid))) {
       return false;
@@ -157,6 +173,9 @@ export default function ApprovalPanel({
     return true;
   });
 
+  const pendingList = filteredList.filter((u) => !u.active);
+  const approvedList = filteredList.filter((u) => u.active);
+
   const toggleRoleFilter = (role) => {
     setRoleFilters((prev) => (prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]));
   };
@@ -165,37 +184,44 @@ export default function ApprovalPanel({
     setTrackFilters((prev) => (prev.includes(tid) ? prev.filter((t) => t !== tid) : [...prev, tid]));
   };
 
-  const toggleChecked = (id) => {
-    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const togglePendingChecked = (id) => {
+    setPendingCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const selectAllFiltered = () => {
-    const ids = list.map((u) => u.id);
-    setCheckedIds((prev) => Array.from(new Set([...prev, ...ids])));
+  const toggleApprovedChecked = (id) => {
+    setApprovedCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const deselectAllFiltered = () => {
-    const filteredSet = new Set(list.map((u) => u.id));
-    setCheckedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+  const selectAllPending = () => {
+    const ids = pendingList.map((u) => u.id);
+    setPendingCheckedIds((prev) => Array.from(new Set([...prev, ...ids])));
+  };
+
+  const deselectAllPending = () => {
+    const filteredSet = new Set(pendingList.map((u) => u.id));
+    setPendingCheckedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
   };
 
   const handleSlideActivate = async () => {
-    if (!checkedIds.length || busy) return;
+    if (!pendingCheckedIds.length || busy) return;
     setBusy(true);
     setBatchMsg('');
     try {
-      const targets = baseList.filter((u) => checkedIds.includes(u.id));
-      await Promise.all(checkedIds.map((id) => onToggleActive(id, true)));
+      const targets = baseList.filter((u) => pendingCheckedIds.includes(u.id));
+      await Promise.allSettled(pendingCheckedIds.map((id) => onToggleActive(id, true)));
+      let sentCount = 0;
       if (onSendBatchEmail) {
-        await onSendBatchEmail(targets);
-        setRemainingQuota(consumeEmailQuota(targets.length));
+        sentCount =
+          (await onSendBatchEmail(targets, (delta) => {
+            if (delta > 0) setRemainingQuota(consumeEmailQuota(delta));
+          })) ?? targets.length;
       }
       setBatchMsg(
         lang === 'ar'
-          ? `تم تفعيل ${targets.length} حساب وإرسال إيميل البوابة بنجاح!`
-          : `Activated ${targets.length} account(s) and sent portal email!`
+          ? `تم تفعيل ${targets.length} حساب وإرسال ${sentCount} إيميل بنجاح!`
+          : `Activated ${targets.length} account(s) and sent ${sentCount} portal email(s)!`
       );
-      setCheckedIds([]);
+      setPendingCheckedIds([]);
     } catch (err) {
       setBatchMsg(err.message || 'Failed to activate accounts');
     } finally {
@@ -204,39 +230,19 @@ export default function ApprovalPanel({
   };
 
   const handleBatchDeactivate = async () => {
-    if (!checkedIds.length || busy) return;
+    if (!approvedCheckedIds.length || busy) return;
     setBusy(true);
     setBatchMsg('');
     try {
-      await Promise.all(checkedIds.map((id) => onToggleActive(id, false)));
+      await Promise.all(approvedCheckedIds.map((id) => onToggleActive(id, false)));
       setBatchMsg(
         lang === 'ar'
-          ? `تم إيقاف ${checkedIds.length} حساب.`
-          : `Deactivated ${checkedIds.length} selected account(s).`
+          ? `تم إيقاف صلاحية ${approvedCheckedIds.length} حساب.`
+          : `Deactivated ${approvedCheckedIds.length} account(s).`
       );
-      setCheckedIds([]);
+      setApprovedCheckedIds([]);
     } catch (err) {
       setBatchMsg(err.message || 'Failed to deactivate accounts');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleBatchEmail = async () => {
-    if (!onSendBatchEmail || !checkedIds.length || busy) return;
-    setBusy(true);
-    setBatchMsg('');
-    try {
-      const targets = baseList.filter((u) => checkedIds.includes(u.id));
-      await onSendBatchEmail(targets);
-      setBatchMsg(
-        lang === 'ar'
-          ? `تم إرسال الإيميل لـ ${targets.length} عضو بنجاح!`
-          : `Sent portal email to ${targets.length} selected users!`
-      );
-      setCheckedIds([]);
-    } catch (err) {
-      setBatchMsg(err.message || 'Failed to send batch email');
     } finally {
       setBusy(false);
     }
@@ -245,39 +251,78 @@ export default function ApprovalPanel({
   const availableRoles =
     currentUser.role === 'high_board' ? ROLE_FILTERS : ['core_team', 'member'];
 
+  const renderUserCard = (u, isChecked, onToggle) => (
+    <button
+      key={u.id}
+      type="button"
+      onClick={() => onToggle(u.id)}
+      aria-pressed={isChecked}
+      className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center gap-2.5 text-start transition cursor-pointer ${
+        isChecked
+          ? 'ring-2 ring-[#4285F4] bg-blue-50/70 dark:bg-blue-950/30'
+          : u.active
+          ? 'bg-green-50/60 dark:bg-green-950/20'
+          : 'bg-[var(--paper-sm)]'
+      }`}
+    >
+      <span className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)]">
+        {isChecked ? (
+          <CheckSquare className="w-4 h-4 text-[#4285F4]" />
+        ) : (
+          <Square className="w-4 h-4 text-[var(--mute)]" />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="font-extrabold text-sm truncate flex items-center gap-1.5">
+          <span
+            className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+              u.active ? 'bg-[#34A853]' : 'bg-amber-500'
+            }`}
+          />
+          <span className="truncate">{u.name}</span>
+        </div>
+        <div className="text-[11px] font-bold text-[var(--mute)] truncate">
+          {u.role === 'high_board'
+            ? u.title || t('role_high_board')
+            : `${(u.trackIds || [])
+                .slice(0, 2)
+                .map((tid) => TRACK_MAP[tid]?.name || tid)
+                .join(', ')} (${t(`role_${u.role}`)})`}
+        </div>
+      </div>
+    </button>
+  );
+
   return (
-    <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#34A853]">
+    <section className="paper-card p-5 space-y-4 border-s-8 border-s-[#34A853]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-xl flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-[#34A853]" />
           {lang === 'ar' ? 'مراجعة وتفعيل الحسابات' : 'Account Approvals'}
         </h3>
         <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-          {checkedIds.length > 0 && (
-            <span className="px-2.5 py-0.5 rounded-full bg-[#4285F4] text-white border border-[var(--ink)]">
-              {lang === 'ar' ? `محدد: ${checkedIds.length}` : `Checked: ${checkedIds.length}`}
-            </span>
-          )}
-          <span className="text-[var(--mute)]">
-            {list.filter((u) => u.active).length} / {list.length}{' '}
-            {lang === 'ar' ? 'مُفعّل' : 'Active'}
+          <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-[#231f2e] border border-[var(--ink)]">
+            {lang === 'ar' ? `بانتظار التفعيل: ${pendingList.length}` : `Pending: ${pendingList.length}`}
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#34A853] text-white border border-[var(--ink)]">
+            {lang === 'ar' ? `مُفعّل: ${approvedList.length}` : `Approved: ${approvedList.length}`}
           </span>
         </div>
       </div>
 
-      {/* Select All / Deselect All + Search */}
+      {/* Select All / Deselect All (Pending) + Search */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={selectAllFiltered}
+          onClick={selectAllPending}
           className="paper-btn bg-[#34A853] text-white px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
         >
           <CheckCheck className="w-3.5 h-3.5" />
-          {lang === 'ar' ? 'تحديد الكل' : 'Select All'}
+          {lang === 'ar' ? 'تحديد كل المعلقين' : 'Select All Pending'}
         </button>
         <button
           type="button"
-          onClick={deselectAllFiltered}
+          onClick={deselectAllPending}
           className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1.5 text-xs"
         >
           {lang === 'ar' ? 'إلغاء التحديد' : 'Deselect All'}
@@ -357,90 +402,84 @@ export default function ApprovalPanel({
         </div>
       </div>
 
-      {/* Checkbox-only User Cards (no per-card Active button) */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto overflow-x-hidden pe-1">
-        {list.map((u) => {
-          const isChecked = checkedIds.includes(u.id);
-          return (
-            <button
-              key={u.id}
-              type="button"
-              onClick={() => toggleChecked(u.id)}
-              aria-pressed={isChecked}
-              className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center gap-2.5 text-start transition cursor-pointer ${
-                isChecked
-                  ? 'ring-2 ring-[#4285F4] bg-blue-50/70 dark:bg-blue-950/30'
-                  : u.active
-                  ? 'bg-green-50/60 dark:bg-green-950/20'
-                  : 'opacity-75'
-              }`}
-            >
-              <span className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)]">
-                {isChecked ? (
-                  <CheckSquare className="w-4 h-4 text-[#4285F4]" />
-                ) : (
-                  <Square className="w-4 h-4 text-[var(--mute)]" />
-                )}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-extrabold text-sm truncate flex items-center gap-1.5">
-                  <span
-                    className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                      u.active ? 'bg-[#34A853]' : 'bg-neutral-400'
-                    }`}
-                    title={u.active ? 'Active' : 'Inactive'}
-                  />
-                  <span className="truncate">{u.name}</span>
-                </div>
-                <div className="text-[11px] font-bold text-[var(--mute)] truncate">
-                  {u.role === 'high_board'
-                    ? u.title || t('role_high_board')
-                    : `${(u.trackIds || [])
-                        .slice(0, 2)
-                        .map((tid) => TRACK_MAP[tid]?.name || tid)
-                        .join(', ')} (${t(`role_${u.role}`)})`}
-                </div>
-              </div>
-            </button>
-          );
-        })}
+      {/* 1. Pending Accounts (Checkbox + Slide to Activate & Email) */}
+      <div className="space-y-2">
+        <div className="text-xs font-extrabold text-[var(--mute)]">
+          {lang === 'ar'
+            ? `حسابات بانتظار الاعتماد (${pendingList.length})`
+            : `Pending Approval (${pendingList.length})`}
+        </div>
+        {pendingList.length === 0 ? (
+          <p className="text-xs font-bold text-[var(--mute)]">
+            {lang === 'ar' ? 'لا توجد حسابات معلقة حالياً.' : 'No pending accounts right now.'}
+          </p>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto overflow-x-hidden pe-1">
+            {pendingList.map((u) =>
+              renderUserCard(u, pendingCheckedIds.includes(u.id), togglePendingChecked)
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Bottom Slide-to-Activate Button + Batch Actions */}
-      {checkedIds.length > 0 && (
-        <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2.5">
+      {/* Slide-to-Activate & Email Bar */}
+      {pendingCheckedIds.length > 0 && (
+        <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2">
           <SlideToActivateButton
-            count={checkedIds.length}
+            count={pendingCheckedIds.length}
             lang={lang}
             busy={busy}
             onComplete={handleSlideActivate}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleBatchDeactivate}
-              className="paper-btn bg-[var(--paper)] px-3 py-1.5 text-xs inline-flex items-center gap-1 text-[#EA4335]"
-            >
-              <PowerOff className="w-3.5 h-3.5" />
+          {onSendBatchEmail && (
+            <div className="text-[10px] font-bold text-[var(--mute)] text-end">
               {lang === 'ar'
-                ? `إيقاف الصلاحية (${checkedIds.length})`
-                : `Deactivate / Revoke (${checkedIds.length})`}
-            </button>
-            {onSendBatchEmail && (
-              <span className="text-[10px] font-bold text-[var(--mute)]">
-                {lang === 'ar'
-                  ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
-                  : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
-              </span>
-            )}
-          </div>
+                ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
+                : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
+            </div>
+          )}
         </div>
       )}
 
       {batchMsg && (
         <p className="text-xs font-extrabold text-[#34A853]">{batchMsg}</p>
       )}
+
+      {/* 2. Approved / Active Accounts List Below */}
+      <div className="pt-3 border-t-2 border-dashed border-[var(--ink)]/20 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-display text-base flex items-center gap-1.5 text-[#34A853]">
+            <UserCheck className="w-4 h-4" />
+            {lang === 'ar'
+              ? `الحسابات المعتمدة والمُفعّلة (${approvedList.length})`
+              : `Approved & Active Accounts (${approvedList.length})`}
+          </h4>
+          {approvedCheckedIds.length > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleBatchDeactivate}
+              className="paper-btn bg-[var(--paper)] px-3 py-1 text-xs inline-flex items-center gap-1 text-[#EA4335]"
+            >
+              <PowerOff className="w-3.5 h-3.5" />
+              {lang === 'ar'
+                ? `إيقاف الصلاحية (${approvedCheckedIds.length})`
+                : `Deactivate / Revoke (${approvedCheckedIds.length})`}
+            </button>
+          )}
+        </div>
+        {approvedList.length === 0 ? (
+          <p className="text-xs font-bold text-[var(--mute)]">
+            {lang === 'ar' ? 'لم يتم تفعيل أي حساب بعد.' : 'No approved accounts yet.'}
+          </p>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto overflow-x-hidden pe-1">
+            {approvedList.map((u) =>
+              renderUserCard(u, approvedCheckedIds.includes(u.id), toggleApprovedChecked)
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

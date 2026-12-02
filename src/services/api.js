@@ -540,16 +540,29 @@ export async function updateOwnCredentials(user, { newUsername, newPassword }) {
   }
 }
 
-export async function sendEmailViaAppsScript({ to, subject, body }) {
+export async function sendEmailViaAppsScript({ to, subject, body, htmlBody }) {
   if (!APPS_SCRIPT_URL) {
     throw new Error('APPS_SCRIPT_NOT_CONFIGURED');
   }
-  await fetch(APPS_SCRIPT_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'sendEmail', to, subject, body }),
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        action: 'sendEmail',
+        to,
+        subject,
+        body,
+        ...(htmlBody ? { htmlBody } : {}),
+      }),
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function submitJoinRequest(payload) {
