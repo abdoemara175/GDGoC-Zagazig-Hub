@@ -37,8 +37,8 @@ export async function loginUser(usernameOrEmail, password) {
   }
   const profile = { id: snap.id, ...snap.data() };
   if (!profile.active) {
-    await signOut(auth);
-    throw new Error('ACCOUNT_INACTIVE');
+    // Allow login flow to render dedicated Fired / Inactive notice screen while Firestore rules block data access
+    return profile;
   }
   return profile;
 }
@@ -497,28 +497,36 @@ export async function provisionUser(adminUser, payload) {
   return { user: { id: cred.user.uid, ...userDoc }, generatedPassword: password };
 }
 
-export async function toggleUserActive(actorUser, targetUserId, active, fired = false) {
-  if (!IS_LIVE) return demoBackend.toggleUserActive(actorUser.id, targetUserId, active, fired);
-  await updateDoc(doc(db, 'users', targetUserId), {
+export async function toggleUserActive(actorUser, targetUserId, active, fired = false, emailSent = undefined) {
+  if (!IS_LIVE) return demoBackend.toggleUserActive(actorUser.id, targetUserId, active, fired, emailSent);
+  const patch = {
     active: Boolean(active),
     fired: Boolean(fired),
-  });
+  };
+  if (typeof emailSent === 'boolean') patch.emailSent = emailSent;
+  await updateDoc(doc(db, 'users', targetUserId), patch);
 }
 
-export async function batchToggleUserActive(actorUser, targetUserIds = [], active, fired = false) {
+export async function batchToggleUserActive(
+  actorUser,
+  targetUserIds = [],
+  active,
+  fired = false,
+  emailSent = undefined
+) {
   if (!IS_LIVE) {
     for (const id of targetUserIds) {
-      demoBackend.toggleUserActive(actorUser.id, id, active, fired);
+      demoBackend.toggleUserActive(actorUser.id, id, active, fired, emailSent);
     }
     return;
   }
+  const patch = {
+    active: Boolean(active),
+    fired: Boolean(fired),
+  };
+  if (typeof emailSent === 'boolean') patch.emailSent = emailSent;
   await Promise.allSettled(
-    targetUserIds.map((id) =>
-      updateDoc(doc(db, 'users', id), {
-        active: Boolean(active),
-        fired: Boolean(fired),
-      })
-    )
+    targetUserIds.map((id) => updateDoc(doc(db, 'users', id), patch))
   );
 }
 

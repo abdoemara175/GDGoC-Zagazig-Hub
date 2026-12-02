@@ -934,37 +934,15 @@ export default function HighBoardDashboard({
       <ApprovalPanel
         currentUser={user}
         users={data.users}
+        joinRequests={data.joinRequests || []}
+        onReviewJoinRequest={(req) => {
+          setJoinSwipe(0);
+          setSelectedJoinReq(req);
+        }}
         onToggleActive={actions.toggleUserActive}
         onBatchToggleActive={actions.batchToggleUserActive}
         onSendBatchEmail={handleBatchPortalEmail}
       />
-
-      {(data.joinRequests || []).length > 0 && (
-        <section className="paper-card p-5 space-y-3">
-          <h3 className="font-display text-lg">Guest Join Requests ({data.joinRequests.length})</h3>
-          <div className="space-y-2">
-            {data.joinRequests.map((jr) => (
-              <div key={jr.id} className="paper-card-sm p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="font-extrabold text-sm">{jr.name} · <span className="text-[#4285F4] uppercase">{jr.trackId}</span></div>
-                  <div className="text-[var(--mute)] font-semibold" dir="ltr">{jr.email} · {jr.phone}</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full font-extrabold border border-[var(--ink)] bg-[var(--paper)] capitalize">{jr.status}</span>
-                  <button
-                    type="button"
-                    onClick={() => { setJoinSwipe(0); setSelectedJoinReq(jr); }}
-                    className="paper-btn bg-[#4285F4] text-white px-2.5 py-1 text-xs inline-flex items-center gap-1"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    {lang === 'ar' ? 'تفاصيل ومراجعة' : 'Review'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {selectedJoinReq && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">

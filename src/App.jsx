@@ -45,7 +45,7 @@ import SessionsTab from './components/SessionsTab';
 import FloatingHelpWidget from './components/FloatingHelpWidget';
 
 function PortalShell() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { lang, t } = useLanguage();
   const [guestMode, setGuestMode] = useState(false);
   const [data, setData] = useState(null);
@@ -59,7 +59,7 @@ function PortalShell() {
   }, []);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || !user?.active) return;
     updateUserPresence(user.id, true);
     const id = setInterval(() => {
       updateUserPresence(user.id, true);
@@ -79,7 +79,7 @@ function PortalShell() {
   };
 
   const refresh = useCallback(async () => {
-    if (!user) return;
+    if (!user || !user.active) return;
     const res = await fetchPortalData(user);
     setData(res);
   }, [user]);
@@ -104,11 +104,54 @@ function PortalShell() {
     if (user) {
       setGuestMode(false);
       setSelectedTrackId(user.trackIds?.[0] || 'ai');
-      refresh();
+      if (user.active) {
+        refresh();
+      } else {
+        setData(null);
+      }
     } else {
       setData(null);
     }
   }, [user, refresh]);
+
+  if (user && !user.active) {
+    const isFired = Boolean(user.fired);
+    return (
+      <div className="min-h-screen flex flex-col overflow-x-hidden">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center p-4">
+          <div className={`paper-card max-w-md w-full p-6 text-center space-y-4 border-s-8 ${isFired ? 'border-s-[#EA4335]' : 'border-s-[#FBBC04]'}`}>
+            <div className="font-display text-2xl">
+              {isFired
+                ? lang === 'ar'
+                  ? 'تم إنهاء عضويتك (Fired)'
+                  : 'Membership Terminated (Fired)'
+                : lang === 'ar'
+                ? 'حسابك غير مُفعّل حالياً'
+                : 'Account Inactive / Pending'}
+            </div>
+            <p className="text-sm font-bold text-[var(--mute)] leading-relaxed">
+              {isFired
+                ? lang === 'ar'
+                  ? `مرحباً ${user.name}، تم إنهاء صلاحية وصولك لبوابة GDG On Campus Zagazig. للمراجعة تواصل مع الـ HR أو Chapter Lead.`
+                  : `Hello ${user.name}, your access to GDG On Campus Zagazig Hub has been terminated. Please contact HR or the Chapter Lead if you have questions.`
+                : lang === 'ar'
+                ? `مرحباً ${user.name}، حسابك حالياً بانتظار التفعيل من قِبل الإدارة. بمجرد التفعيل هيوصلك إيميل الدخول.`
+                : `Hello ${user.name}, your account is currently inactive or awaiting approval. You will receive an email once activated.`}
+            </p>
+            <button
+              type="button"
+              onClick={signOut}
+              className="paper-btn bg-[#231f2e] text-white px-5 py-2 text-sm"
+            >
+              {t('signOut')}
+            </button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -151,13 +194,13 @@ function PortalShell() {
     saveBestMembers: async (tid, p) => { await saveBestMembers(user, tid, p); await refresh(); notify('Best Members updated'); },
     saveBestCoreTeam: async (tid, p) => { await saveBestCoreTeam(user, tid, p); await refresh(); notify('Best Core Team updated'); },
     createUser: async (p) => { const r = await provisionUser(user, p); await refresh(); notify('User provisioned'); return r; },
-    toggleUserActive: async (id, active, fired = false) => {
-      await toggleUserActive(user, id, active, fired);
+    toggleUserActive: async (id, active, fired = false, emailSent = undefined) => {
+      await toggleUserActive(user, id, active, fired, emailSent);
       await refresh();
       notify('Account status updated');
     },
-    batchToggleUserActive: async (ids, active, fired = false) => {
-      await batchToggleUserActive(user, ids, active, fired);
+    batchToggleUserActive: async (ids, active, fired = false, emailSent = undefined) => {
+      await batchToggleUserActive(user, ids, active, fired, emailSent);
       await refresh();
       notify(active ? 'Accounts activated!' : 'Accounts deactivated');
     },

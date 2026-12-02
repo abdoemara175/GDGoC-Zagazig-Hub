@@ -21,6 +21,7 @@ service cloud.firestore {
     //   - createdAt: timestamp (required, immutable on update)
     //   - online: bool (optional)
     //   - lastSeenAt: timestamp (optional)
+    //   - emailSent: bool (optional)
     //
     // Collection: tracks
     // Document ID: {trackId} (e.g., 'ai', 'frontend', 'hr')
@@ -329,7 +330,7 @@ service cloud.firestore {
     function isValidUser(data) {
       return hasOnlyAllowedFields([
           'name', 'username', 'email', 'role', 'title', 'trackIds', 'active', 'fired', 'createdAt',
-          'online', 'lastSeenAt'
+          'online', 'lastSeenAt', 'emailSent'
         ]) &&
         hasRequiredFields([
           'name', 'username', 'email', 'role', 'trackIds', 'active', 'createdAt'
@@ -344,7 +345,8 @@ service cloud.firestore {
         (!('fired' in data) || data.fired is bool) &&
         data.createdAt is timestamp &&
         (!('online' in data) || data.online is bool) &&
-        (!('lastSeenAt' in data) || data.lastSeenAt is timestamp);
+        (!('lastSeenAt' in data) || data.lastSeenAt is timestamp) &&
+        (!('emailSent' in data) || data.emailSent is bool);
     }
 
     function isValidTrack(data) {

@@ -93,7 +93,7 @@ function SlideToActivateButton({ count, lang, busy, labelBusy, labelIdle, onComp
       dir="ltr"
       role="slider"
       tabIndex={0}
-      aria-label={labelIdle || (lang === 'ar' ? `اسحب لتفعيل وإرسال الإيميل (${count})` : `Slide to Activate & Email (${count})`)}
+      aria-label={labelIdle || `Slide to Activate & Email (${count})`}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress * 100)}
@@ -135,16 +135,19 @@ function SlideToActivateButton({ count, lang, busy, labelBusy, labelIdle, onComp
 export default function ApprovalPanel({
   currentUser,
   users = [],
+  joinRequests = [],
+  onReviewJoinRequest,
   onToggleActive,
   onBatchToggleActive,
   onSendBatchEmail,
 }) {
   const { lang, t } = useLanguage();
-  const [subTab, setSubTab] = useState('pending'); // 'pending' | 'active' | 'fired'
   const [search, setSearch] = useState('');
   const [roleFilters, setRoleFilters] = useState([]);
   const [trackFilters, setTrackFilters] = useState([]);
-  const [checkedIds, setCheckedIds] = useState([]);
+  const [approvalChecked, setApprovalChecked] = useState([]);
+  const [activeChecked, setActiveChecked] = useState([]);
+  const [firedChecked, setFiredChecked] = useState([]);
   const [busy, setBusy] = useState(false);
   const [progressText, setProgressText] = useState('');
   const [confirmBanner, setConfirmBanner] = useState('');
@@ -168,10 +171,8 @@ export default function ApprovalPanel({
     return u.role === 'core_team' || u.role === 'member';
   });
 
-  if (baseList.length === 0) return null;
-
   const q = search.trim().toLowerCase();
-  const filteredList = baseList.filter((u) => {
+  const filteredUsers = baseList.filter((u) => {
     if (roleFilters.length > 0 && !roleFilters.includes(u.role)) return false;
     if (trackFilters.length > 0 && !(u.trackIds || []).some((tid) => trackFilters.includes(tid))) {
       return false;
@@ -183,17 +184,21 @@ export default function ApprovalPanel({
     return true;
   });
 
-  const pendingList = filteredList.filter((u) => !u.active && !u.fired);
-  const activeList = filteredList.filter((u) => u.active);
-  const firedList = filteredList.filter((u) => !u.active && u.fired);
+  // 1. Pending = Guest Join Requests ONLY
+  const pendingGuests = (joinRequests || []).filter((jr) => jr.status === 'pending');
 
-  const visibleList =
-    subTab === 'pending' ? pendingList : subTab === 'active' ? activeList : firedList;
+  // 2. Approval = Sheet Roster not fired & not emailed yet (excluding High Board)
+  const approvalList = filteredUsers.filter(
+    (u) => !u.fired && !u.emailSent && u.role !== 'high_board'
+  );
 
-  const switchSubTab = (next) => {
-    setSubTab(next);
-    setCheckedIds([]);
-  };
+  // 3. Active = Emailed & Active accounts (includes High Board immediately)
+  const activeList = filteredUsers.filter(
+    (u) => u.active && !u.fired && (u.emailSent || u.role === 'high_board')
+  );
+
+  // 4. Fired / Deactivated
+  const firedList = filteredUsers.filter((u) => !u.active && u.fired);
 
   const toggleRoleFilter = (role) => {
     setRoleFilters((prev) => (prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]));
@@ -203,36 +208,36 @@ export default function ApprovalPanel({
     setTrackFilters((prev) => (prev.includes(tid) ? prev.filter((t) => t !== tid) : [...prev, tid]));
   };
 
-  const toggleChecked = (id) => {
-    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleIn = (setter, id) => {
+    setter((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const selectAllVisible = () => {
-    const ids = visibleList.map((u) => u.id);
-    setCheckedIds((prev) => Array.from(new Set([...prev, ...ids])));
+  const selectAllIn = (setter, list) => {
+    const ids = list.map((u) => u.id);
+    setter((prev) => Array.from(new Set([...prev, ...ids])));
   };
 
-  const deselectAllVisible = () => {
-    const visibleSet = new Set(visibleList.map((u) => u.id));
-    setCheckedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+  const clearIn = (setter, list) => {
+    const set = new Set(list.map((u) => u.id));
+    setter((prev) => prev.filter((id) => !set.has(id)));
   };
 
-  const runBatchStatus = async (ids, active, fired) => {
+  const runBatchStatus = async (ids, active, fired, emailSent) => {
     if (onBatchToggleActive) {
-      await onBatchToggleActive(ids, active, fired);
+      await onBatchToggleActive(ids, active, fired, emailSent);
     } else {
-      await Promise.allSettled(ids.map((id) => onToggleActive(id, active, fired)));
+      await Promise.allSettled(ids.map((id) => onToggleActive(id, active, fired, emailSent)));
     }
   };
 
   const handleSlideActivateAndEmail = async () => {
-    if (!checkedIds.length || busy) return;
+    if (!approvalChecked.length || busy) return;
     setBusy(true);
     setConfirmBanner('');
     setProgressText(lang === 'ar' ? 'جاري التفعيل والإرسال...' : 'Activating & Emailing...');
     try {
-      const targets = baseList.filter((u) => checkedIds.includes(u.id));
-      await runBatchStatus(checkedIds, true, false);
+      const targets = baseList.filter((u) => approvalChecked.includes(u.id));
+      await runBatchStatus(approvalChecked, true, false, true);
       let sentCount = 0;
       if (onSendBatchEmail) {
         sentCount =
@@ -247,10 +252,10 @@ export default function ApprovalPanel({
       }
       setConfirmBanner(
         lang === 'ar'
-          ? `تم التأكيد: تفعيل ${targets.length} حساب وإرسال ${sentCount} إيميل بنجاح! الحسابات موجودة الآن في تبويب Active.`
-          : `Confirmed: Activated ${targets.length} account(s) & sent ${sentCount} email(s)! Accounts are in Active tab.`
+          ? `تم التأكيد: تفعيل ${targets.length} حساب وإرسال ${sentCount} إيميل بنجاح! تم نقلهم إلى جدول Active.`
+          : `Confirmed: Activated ${targets.length} account(s) & sent ${sentCount} email(s)! Moved to Active table.`
       );
-      setCheckedIds([]);
+      setApprovalChecked([]);
     } catch (err) {
       setConfirmBanner(err.message || 'Failed to activate accounts');
     } finally {
@@ -259,37 +264,73 @@ export default function ApprovalPanel({
     }
   };
 
-  const handleBatchFire = async () => {
-    if (!checkedIds.length || busy) return;
+  const handleBatchMoveToApproval = async (checkedList, setter) => {
+    if (!checkedList.length || busy) return;
     setBusy(true);
     setConfirmBanner('');
     try {
-      const count = checkedIds.length;
-      await runBatchStatus(checkedIds, false, true);
+      const count = checkedList.length;
+      await runBatchStatus(checkedList, false, false, false);
       setConfirmBanner(
         lang === 'ar'
-          ? `تم إيقاف / سحب صلاحية ${count} حساب ونقلهم لتبويب Fired / Deactivated.`
-          : `Deactivated / Fired ${count} account(s) and moved to Fired tab.`
+          ? `تم نقل ${count} حساب إلى جدول Approval (غير مُفعّل).`
+          : `Moved ${count} account(s) back to Approval (Inactive) table.`
       );
-      setCheckedIds([]);
+      setter([]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBatchFire = async () => {
+    if (!activeChecked.length || busy) return;
+    setBusy(true);
+    setConfirmBanner('');
+    try {
+      const count = activeChecked.length;
+      await runBatchStatus(activeChecked, false, true, undefined);
+      setConfirmBanner(
+        lang === 'ar'
+          ? `تم إيقاف / Fire ${count} حساب ونقلهم لجدول Fired.`
+          : `Deactivated / Fired ${count} account(s) and moved to Fired table.`
+      );
+      setActiveChecked([]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBatchFireFromApproval = async () => {
+    if (!approvalChecked.length || busy) return;
+    setBusy(true);
+    setConfirmBanner('');
+    try {
+      const count = approvalChecked.length;
+      await runBatchStatus(approvalChecked, false, true, undefined);
+      setConfirmBanner(
+        lang === 'ar'
+          ? `تم نقل ${count} حساب إلى جدول Fired.`
+          : `Moved ${count} account(s) to Fired table.`
+      );
+      setApprovalChecked([]);
     } finally {
       setBusy(false);
     }
   };
 
   const handleBatchReactivate = async () => {
-    if (!checkedIds.length || busy) return;
+    if (!firedChecked.length || busy) return;
     setBusy(true);
     setConfirmBanner('');
     try {
-      const count = checkedIds.length;
-      await runBatchStatus(checkedIds, true, false);
+      const count = firedChecked.length;
+      await runBatchStatus(firedChecked, true, false, true);
       setConfirmBanner(
         lang === 'ar'
-          ? `تمت إعادة تفعيل ${count} حساب ونقلهم لتبويب Active.`
-          : `Re-activated ${count} account(s) and moved to Active tab.`
+          ? `تمت إعادة تفعيل ${count} حساب ونقلهم لجدول Active.`
+          : `Re-activated ${count} account(s) and moved to Active table.`
       );
-      setCheckedIds([]);
+      setFiredChecked([]);
     } finally {
       setBusy(false);
     }
@@ -298,327 +339,408 @@ export default function ApprovalPanel({
   const availableRoles =
     currentUser.role === 'high_board' ? ROLE_FILTERS : ['core_team', 'member'];
 
-  return (
-    <section className="paper-card p-5 space-y-4 border-s-8 border-s-[#34A853]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-display text-xl flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-[#34A853]" />
-          {lang === 'ar' ? 'مراجعة وتفعيل الحسابات' : 'Account Approvals'}
-        </h3>
-        {checkedIds.length > 0 && (
-          <span className="px-2.5 py-0.5 rounded-full bg-[#4285F4] text-white border border-[var(--ink)] text-xs font-extrabold">
-            {lang === 'ar' ? `محدد: ${checkedIds.length}` : `Checked: ${checkedIds.length}`}
-          </span>
-        )}
-      </div>
-
-      {/* 3 Status Tabs: Pending / Active / Fired */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => switchSubTab('pending')}
-          className={`paper-btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'pending' ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper-sm)]'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          {lang === 'ar' ? `بانتظار التفعيل (${pendingList.length})` : `Pending (${pendingList.length})`}
-        </button>
-        <button
-          type="button"
-          onClick={() => switchSubTab('active')}
-          className={`paper-btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'active' ? 'bg-[#34A853] text-white' : 'bg-[var(--paper-sm)]'
-          }`}
-        >
-          <UserCheck className="w-3.5 h-3.5" />
-          {lang === 'ar' ? `النشطين / Active (${activeList.length})` : `Active (${activeList.length})`}
-        </button>
-        <button
-          type="button"
-          onClick={() => switchSubTab('fired')}
-          className={`paper-btn px-3 py-1.5 text-xs inline-flex items-center gap-1.5 ${
-            subTab === 'fired' ? 'bg-[#EA4335] text-white' : 'bg-[var(--paper-sm)]'
-          }`}
-        >
-          <UserX className="w-3.5 h-3.5" />
-          {lang === 'ar' ? `الموقوفين / Fired (${firedList.length})` : `Fired / Deactivated (${firedList.length})`}
-        </button>
-      </div>
-
-      {/* Select All / Deselect All + Search */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={selectAllVisible}
-          className="paper-btn bg-[#34A853] text-white px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
-        >
-          <CheckCheck className="w-3.5 h-3.5" />
-          {lang === 'ar' ? 'تحديد الكل' : 'Select All'}
-        </button>
-        <button
-          type="button"
-          onClick={deselectAllVisible}
-          className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1.5 text-xs"
-        >
-          {lang === 'ar' ? 'إلغاء التحديد' : 'Deselect All'}
-        </button>
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-3.5 h-3.5 text-[var(--mute)] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={lang === 'ar' ? 'بحث بالاسم أو الإيميل أو التليفون...' : 'Search by name, email, or phone...'}
-            className="w-full border border-[var(--ink)] rounded-lg ps-8 pe-2.5 py-1.5 text-xs font-bold bg-[var(--paper)] text-[var(--ink)]"
-          />
-        </div>
-      </div>
-
-      {/* Multi-Select Role & Track Filters */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-extrabold text-[var(--mute)] me-1">
-            {lang === 'ar' ? 'الأدوار:' : 'Roles:'}
-          </span>
-          {availableRoles.map((r) => {
-            const active = roleFilters.includes(r);
-            return (
+  const renderUserGrid = (list, checkedList, setter, dotColor, bgTint) =>
+    list.length === 0 ? (
+      <p className="text-xs font-bold text-[var(--mute)] py-2">
+        {lang === 'ar' ? 'لا توجد حسابات في هذا الجدول حالياً.' : 'No accounts in this table right now.'}
+      </p>
+    ) : (
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto overflow-x-hidden pe-1">
+        {list.map((u) => {
+          const isChecked = checkedList.includes(u.id);
+          return (
+            <div
+              key={u.id}
+              className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center gap-2 transition ${
+                isChecked ? 'ring-2 ring-[#4285F4] bg-blue-50/70 dark:bg-blue-950/30' : bgTint
+              }`}
+            >
               <button
-                key={r}
                 type="button"
-                onClick={() => toggleRoleFilter(r)}
-                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border border-[var(--ink)] ${
-                  active ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper)] text-[var(--ink)]'
-                }`}
+                onClick={() => toggleIn(setter, u.id)}
+                aria-label={`Select ${u.name}`}
+                aria-pressed={isChecked}
+                className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
               >
-                {t(`role_${r}`)}
+                {isChecked ? (
+                  <CheckSquare className="w-4 h-4 text-[#4285F4]" />
+                ) : (
+                  <Square className="w-4 h-4 text-[var(--mute)]" />
+                )}
               </button>
-            );
-          })}
-          {roleFilters.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCopiedEmail(false);
+                  setInspectedUser(u);
+                }}
+                className="min-w-0 flex-1 text-start cursor-pointer hover:opacity-80"
+                title={lang === 'ar' ? 'عرض تفاصيل الحساب' : 'View account details'}
+              >
+                <div className="font-extrabold text-sm truncate flex items-center gap-1.5">
+                  <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
+                  <span className="truncate">{u.name}</span>
+                </div>
+                <div className="text-[11px] font-bold text-[var(--mute)] truncate">
+                  {u.role === 'high_board'
+                    ? u.title || t('role_high_board')
+                    : `${(u.trackIds || [])
+                        .slice(0, 2)
+                        .map((tid) => TRACK_MAP[tid]?.name || tid)
+                        .join(', ')} (${t(`role_${u.role}`)})`}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCopiedEmail(false);
+                  setInspectedUser(u);
+                }}
+                aria-label={`Details for ${u.name}`}
+                className="shrink-0 p-1.5 rounded-lg border border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[#FBBC04]"
+              >
+                <Eye className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+
+  return (
+    <div className="space-y-6">
+      {/* Shared Filter & Search Bar */}
+      <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#4285F4]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-xl flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[#4285F4]" />
+            {lang === 'ar' ? 'إدارة الحسابات والاعتماد' : 'Account Directory & Approvals'}
+          </h3>
+          <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <Search className="w-3.5 h-3.5 text-[var(--mute)] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={lang === 'ar' ? 'بحث بالاسم أو الإيميل أو التليفون...' : 'Search by name, email, or phone...'}
+              className="w-full border border-[var(--ink)] rounded-lg ps-8 pe-2.5 py-1.5 text-xs font-bold bg-[var(--paper)] text-[var(--ink)]"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-extrabold text-[var(--mute)] me-1">
+              {lang === 'ar' ? 'الأدوار:' : 'Roles:'}
+            </span>
             <button
               type="button"
               onClick={() => setRoleFilters([])}
-              className="text-[11px] font-extrabold text-[#EA4335] underline ms-1"
+              className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border border-[var(--ink)] ${
+                roleFilters.length === 0 ? 'bg-[#231f2e] text-white' : 'bg-[var(--paper)] text-[var(--ink)]'
+              }`}
             >
-              {lang === 'ar' ? 'مسح' : 'Clear'}
+              {lang === 'ar' ? 'الكل' : 'All'}
             </button>
-          )}
-        </div>
+            {availableRoles.map((r) => {
+              const active = roleFilters.includes(r);
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => toggleRoleFilter(r)}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border border-[var(--ink)] ${
+                    active ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper)] text-[var(--ink)]'
+                  }`}
+                >
+                  {t(`role_${r}`)}
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-extrabold text-[var(--mute)] me-1">
-            {lang === 'ar' ? 'التراكات:' : 'Tracks:'}
-          </span>
-          {TRACKS.map((tr) => {
-            const active = trackFilters.includes(tr.id);
-            return (
-              <button
-                key={tr.id}
-                type="button"
-                onClick={() => toggleTrackFilter(tr.id)}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[var(--ink)] ${
-                  active ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper)] text-[var(--ink)]'
-                }`}
-              >
-                {tr.name}
-              </button>
-            );
-          })}
-          {trackFilters.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-extrabold text-[var(--mute)] me-1">
+              {lang === 'ar' ? 'التراكات:' : 'Tracks:'}
+            </span>
             <button
               type="button"
               onClick={() => setTrackFilters([])}
-              className="text-[11px] font-extrabold text-[#EA4335] underline ms-1"
+              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[var(--ink)] ${
+                trackFilters.length === 0 ? 'bg-[#231f2e] text-white' : 'bg-[var(--paper)] text-[var(--ink)]'
+              }`}
             >
-              {lang === 'ar' ? 'مسح' : 'Clear'}
+              {lang === 'ar' ? 'الكل' : 'All'}
             </button>
-          )}
+            {TRACKS.map((tr) => {
+              const active = trackFilters.includes(tr.id);
+              return (
+                <button
+                  key={tr.id}
+                  type="button"
+                  onClick={() => toggleTrackFilter(tr.id)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[var(--ink)] ${
+                    active ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper)] text-[var(--ink)]'
+                  }`}
+                >
+                  {tr.name}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* Visible Tab Users Grid */}
-      {visibleList.length === 0 ? (
-        <p className="text-xs font-bold text-[var(--mute)] py-3">
-          {subTab === 'pending'
-            ? lang === 'ar'
-              ? 'لا توجد حسابات بانتظار التفعيل.'
-              : 'No pending accounts.'
-            : subTab === 'active'
-            ? lang === 'ar'
-              ? 'لا توجد حسابات نشطة بعد.'
-              : 'No active accounts yet.'
-            : lang === 'ar'
-            ? 'لا توجد حسابات موقوفة (Fired).'
-            : 'No fired / deactivated accounts.'}
-        </p>
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto overflow-x-hidden pe-1">
-          {visibleList.map((u) => {
-            const isChecked = checkedIds.includes(u.id);
-            return (
-              <div
-                key={u.id}
-                className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center gap-2 transition ${
-                  isChecked
-                    ? 'ring-2 ring-[#4285F4] bg-blue-50/70 dark:bg-blue-950/30'
-                    : subTab === 'active'
-                    ? 'bg-green-50/60 dark:bg-green-950/20'
-                    : subTab === 'fired'
-                    ? 'bg-red-50/60 dark:bg-red-950/20'
-                    : 'bg-[var(--paper-sm)]'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleChecked(u.id)}
-                  aria-label={`Select ${u.name}`}
-                  aria-pressed={isChecked}
-                  className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)] cursor-pointer"
-                >
-                  {isChecked ? (
-                    <CheckSquare className="w-4 h-4 text-[#4285F4]" />
-                  ) : (
-                    <Square className="w-4 h-4 text-[var(--mute)]" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCopiedEmail(false);
-                    setInspectedUser(u);
-                  }}
-                  className="min-w-0 flex-1 text-start cursor-pointer hover:opacity-80"
-                  title={lang === 'ar' ? 'عرض تفاصيل الحساب' : 'View account details'}
-                >
-                  <div className="font-extrabold text-sm truncate flex items-center gap-1.5">
-                    <span
-                      className={`inline-block w-2 h-2 rounded-full shrink-0 ${
-                        subTab === 'active'
-                          ? 'bg-[#34A853]'
-                          : subTab === 'fired'
-                          ? 'bg-[#EA4335]'
-                          : 'bg-amber-500'
-                      }`}
-                    />
-                    <span className="truncate">{u.name}</span>
+        {confirmBanner && (
+          <div
+            role="status"
+            className="paper-card-sm p-3 flex items-center gap-2 text-xs font-extrabold border-[#34A853]"
+            style={{ backgroundColor: '#dcfce7', color: '#166534' }}
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#16a34a]" />
+            <span>{confirmBanner}</span>
+          </div>
+        )}
+      </section>
+
+      {/* TABLE 1: Pending (Guest Join Requests ONLY) */}
+      <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#FBBC04]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-display text-lg flex items-center gap-2">
+            <Clock className="w-5 h-5 text-[#FBBC04]" />
+            {lang === 'ar'
+              ? `1. Pending — طلبات الضيوف (${pendingGuests.length})`
+              : `1. Pending — Guest Join Requests (${pendingGuests.length})`}
+          </h4>
+        </div>
+        {pendingGuests.length === 0 ? (
+          <p className="text-xs font-bold text-[var(--mute)]">
+            {lang === 'ar' ? 'لا توجد طلبات انضمام من الضيوف حالياً.' : 'No pending guest join requests right now.'}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {pendingGuests.map((jr) => (
+              <div key={jr.id} className="paper-card-sm p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="font-extrabold text-sm">
+                    {jr.name} · <span className="text-[#4285F4] uppercase">{jr.trackId}</span>
                   </div>
-                  <div className="text-[11px] font-bold text-[var(--mute)] truncate">
-                    {u.role === 'high_board'
-                      ? u.title || t('role_high_board')
-                      : `${(u.trackIds || [])
-                          .slice(0, 2)
-                          .map((tid) => TRACK_MAP[tid]?.name || tid)
-                          .join(', ')} (${t(`role_${u.role}`)})`}
+                  <div className="text-[var(--mute)] font-semibold" dir="ltr">
+                    {jr.email} · {jr.phone}
                   </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCopiedEmail(false);
-                    setInspectedUser(u);
-                  }}
-                  aria-label={`Details for ${u.name}`}
-                  className="shrink-0 p-1.5 rounded-lg border border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[#FBBC04]"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                </button>
+                </div>
+                {onReviewJoinRequest && (
+                  <button
+                    type="button"
+                    onClick={() => onReviewJoinRequest(jr)}
+                    className="paper-btn bg-[#4285F4] text-white px-2.5 py-1 text-xs inline-flex items-center gap-1"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    {lang === 'ar' ? 'تفاصيل ومراجعة' : 'Review'}
+                  </button>
+                )}
               </div>
-            );
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </section>
 
-      {/* Action Bar per Tab */}
-      {checkedIds.length > 0 && subTab === 'pending' && (
-        <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2">
-          <SlideToActivateButton
-            count={checkedIds.length}
-            lang={lang}
-            busy={busy}
-            labelBusy={progressText || (lang === 'ar' ? 'جاري التفعيل والإرسال...' : 'Activating & Emailing...')}
-            labelIdle={
-              lang === 'ar'
-                ? `اسحب لتفعيل وإرسال الإيميل (${checkedIds.length}) →`
-                : `Slide to Activate & Email (${checkedIds.length}) →`
-            }
-            onComplete={handleSlideActivateAndEmail}
-          />
-          {onSendBatchEmail && (
-            <div className="text-[10px] font-bold text-[var(--mute)] text-end">
-              {lang === 'ar'
-                ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
-                : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
-            </div>
-          )}
+      {/* TABLE 2: Approval (Sheet Roster — ONLY place with Slide to Activate & Email) */}
+      <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#4285F4]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-display text-lg flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[#4285F4]" />
+            {lang === 'ar'
+              ? `2. Approval — قائمة الاعتماد (${approvalList.length})`
+              : `2. Approval — Sheet Roster (${approvalList.length})`}
+          </h4>
+          <div className="flex flex-wrap items-center gap-2">
+            {approvalChecked.length > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#4285F4] text-white border border-[var(--ink)] text-xs font-extrabold">
+                {lang === 'ar' ? `محدد: ${approvalChecked.length}` : `Checked: ${approvalChecked.length}`}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => selectAllIn(setApprovalChecked, approvalList)}
+              className="paper-btn bg-[#34A853] text-white px-2.5 py-1 text-xs inline-flex items-center gap-1"
+            >
+              <CheckCheck className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'تحديد الكل' : 'Select All'}
+            </button>
+            <button
+              type="button"
+              onClick={() => clearIn(setApprovalChecked, approvalList)}
+              className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1 text-xs"
+            >
+              {lang === 'ar' ? 'إلغاء' : 'Clear'}
+            </button>
+          </div>
         </div>
-      )}
 
-      {checkedIds.length > 0 && subTab === 'active' && (
-        <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2.5">
-          {onSendBatchEmail && (
-            <>
-              <SlideToActivateButton
-                count={checkedIds.length}
-                lang={lang}
-                busy={busy}
-                labelBusy={progressText || (lang === 'ar' ? 'جاري إرسال الإيميلات...' : 'Sending Portal Emails...')}
-                labelIdle={
-                  lang === 'ar'
-                    ? `اسحب لإرسال إيميل البوابة (${checkedIds.length}) →`
-                    : `Slide to Send Portal Email (${checkedIds.length}) →`
-                }
-                onComplete={handleSlideActivateAndEmail}
-              />
+        {renderUserGrid(approvalList, approvalChecked, setApprovalChecked, 'bg-amber-500', 'bg-[var(--paper-sm)]')}
+
+        {approvalChecked.length > 0 && (
+          <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2">
+            <SlideToActivateButton
+              count={approvalChecked.length}
+              lang={lang}
+              busy={busy}
+              labelBusy={progressText || (lang === 'ar' ? 'جاري التفعيل والإرسال...' : 'Activating & Emailing...')}
+              labelIdle={
+                lang === 'ar'
+                  ? `اسحب لتفعيل وإرسال الإيميل (${approvalChecked.length}) →`
+                  : `Slide to Activate & Email (${approvalChecked.length}) →`
+              }
+              onComplete={handleSlideActivateAndEmail}
+            />
+            {onSendBatchEmail && (
               <div className="text-[10px] font-bold text-[var(--mute)] text-end">
                 {lang === 'ar'
                   ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
                   : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
               </div>
-            </>
-          )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleBatchFire}
-            className="paper-btn bg-[#EA4335] text-white px-4 py-2 text-xs inline-flex items-center gap-1.5"
-          >
-            <PowerOff className="w-3.5 h-3.5" />
-            {lang === 'ar'
-              ? `إيقاف / Fire المحدد (${checkedIds.length})`
-              : `Deactivate / Fire Selected (${checkedIds.length})`}
-          </button>
-        </div>
-      )}
+            )}
+            <div className="flex justify-start">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleBatchFireFromApproval}
+                className="paper-btn bg-[#EA4335] text-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+              >
+                <PowerOff className="w-3.5 h-3.5" />
+                {lang === 'ar' ? `نقل إلى Fired (${approvalChecked.length})` : `Move to Fired (${approvalChecked.length})`}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
 
-      {checkedIds.length > 0 && subTab === 'fired' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)]">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleBatchReactivate}
-            className="paper-btn bg-[#34A853] text-white px-4 py-2 text-xs inline-flex items-center gap-1.5"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
+      {/* TABLE 3: Active (Emailed & Active Accounts — includes High Board) */}
+      <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#34A853]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-display text-lg flex items-center gap-2 text-[#34A853]">
+            <UserCheck className="w-5 h-5" />
             {lang === 'ar'
-              ? `إعادة تفعيل المحدد (${checkedIds.length})`
-              : `Re-Activate Selected (${checkedIds.length})`}
-          </button>
+              ? `3. Active — الحسابات النشطة والمُرسل لها الإيميل (${activeList.length})`
+              : `3. Active — Emailed & Active Accounts (${activeList.length})`}
+          </h4>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => selectAllIn(setActiveChecked, activeList)}
+              className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1 text-xs inline-flex items-center gap-1"
+            >
+              <CheckCheck className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'تحديد الكل' : 'Select All'}
+            </button>
+            <button
+              type="button"
+              onClick={() => clearIn(setActiveChecked, activeList)}
+              className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1 text-xs"
+            >
+              {lang === 'ar' ? 'إلغاء' : 'Clear'}
+            </button>
+          </div>
         </div>
-      )}
 
-      {/* Prominent Confirmation Banner */}
-      {confirmBanner && (
-        <div
-          role="status"
-          className="paper-card-sm p-3 flex items-center gap-2 text-xs font-extrabold border-[#34A853]"
-          style={{ backgroundColor: '#dcfce7', color: '#166534' }}
-        >
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#16a34a]" />
-          <span>{confirmBanner}</span>
+        {renderUserGrid(
+          activeList,
+          activeChecked,
+          setActiveChecked,
+          'bg-[#34A853]',
+          'bg-green-50/60 dark:bg-green-950/20'
+        )}
+
+        {activeChecked.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)]">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleBatchFire}
+              className="paper-btn bg-[#EA4335] text-white px-4 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              <PowerOff className="w-3.5 h-3.5" />
+              {lang === 'ar'
+                ? `إيقاف / Fire المحدد (${activeChecked.length})`
+                : `Deactivate / Fire Selected (${activeChecked.length})`}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleBatchMoveToApproval(activeChecked, setActiveChecked)}
+              className="paper-btn bg-[var(--paper)] px-4 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {lang === 'ar'
+                ? `إرجاع لـ Approval (${activeChecked.length})`
+                : `Move to Approval / Inactive (${activeChecked.length})`}
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* TABLE 4: Fired / Deactivated */}
+      <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#EA4335]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-display text-lg flex items-center gap-2 text-[#EA4335]">
+            <UserX className="w-5 h-5" />
+            {lang === 'ar'
+              ? `4. Fired — الحسابات الموقوفة (${firedList.length})`
+              : `4. Fired / Deactivated (${firedList.length})`}
+          </h4>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => selectAllIn(setFiredChecked, firedList)}
+              className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1 text-xs inline-flex items-center gap-1"
+            >
+              <CheckCheck className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'تحديد الكل' : 'Select All'}
+            </button>
+            <button
+              type="button"
+              onClick={() => clearIn(setFiredChecked, firedList)}
+              className="paper-btn bg-[var(--paper-sm)] px-2.5 py-1 text-xs"
+            >
+              {lang === 'ar' ? 'إلغاء' : 'Clear'}
+            </button>
+          </div>
         </div>
-      )}
+
+        {renderUserGrid(
+          firedList,
+          firedChecked,
+          setFiredChecked,
+          'bg-[#EA4335]',
+          'bg-red-50/60 dark:bg-red-950/20'
+        )}
+
+        {firedChecked.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)]">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleBatchReactivate}
+              className="paper-btn bg-[#34A853] text-white px-4 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {lang === 'ar'
+                ? `إعادة تفعيل المحدد (${firedChecked.length})`
+                : `Re-Activate Selected (${firedChecked.length})`}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleBatchMoveToApproval(firedChecked, setFiredChecked)}
+              className="paper-btn bg-[var(--paper)] px-4 py-2 text-xs inline-flex items-center gap-1.5"
+            >
+              {lang === 'ar'
+                ? `نقل إلى Approval (${firedChecked.length})`
+                : `Move to Approval / Inactive (${firedChecked.length})`}
+            </button>
+          </div>
+        )}
+      </section>
 
       {/* User Account Details Modal */}
       {inspectedUser && (
@@ -696,13 +818,13 @@ export default function ApprovalPanel({
                       : 'bg-[#FBBC04] text-[#231f2e]'
                   }`}
                 >
-                  {inspectedUser.active ? 'Active' : inspectedUser.fired ? 'Fired / Deactivated' : 'Pending'}
+                  {inspectedUser.active ? 'Active' : inspectedUser.fired ? 'Fired / Deactivated' : 'Approval Pending'}
                 </span>
               </div>
             </div>
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }

@@ -277,7 +277,6 @@ export class DemoBackend {
       (u) => (u.username.toLowerCase() === key || u.email.toLowerCase() === key) && u.password === password
     );
     if (!user) throw new Error('INVALID_CREDENTIALS');
-    if (!user.active) throw new Error('ACCOUNT_INACTIVE');
     const { password: _p, ...safeUser } = user;
     return safeUser;
   }
@@ -649,7 +648,7 @@ export class DemoBackend {
     return { user: safe, generatedPassword: password };
   }
 
-  toggleUserActive(uid, targetUserId, active, fired = false) {
+  toggleUserActive(uid, targetUserId, active, fired = false, emailSent = undefined) {
     const db = this.load();
     const actor = this._requireUser(db, uid);
     const target = db.users.find((u) => u.id === targetUserId);
@@ -665,6 +664,7 @@ export class DemoBackend {
     }
     target.active = Boolean(active);
     target.fired = Boolean(fired);
+    if (typeof emailSent === 'boolean') target.emailSent = emailSent;
     this.save(db);
   }
 
