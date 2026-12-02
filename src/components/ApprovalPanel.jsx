@@ -579,27 +579,33 @@ export default function ApprovalPanel({
 
         {renderUserGrid(approvalList, approvalChecked, setApprovalChecked, 'bg-amber-500', 'bg-[var(--paper-sm)]')}
 
-        {approvalChecked.length > 0 && (
-          <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2">
-            <SlideToActivateButton
-              count={approvalChecked.length}
-              lang={lang}
-              busy={busy}
-              labelBusy={progressText || (lang === 'ar' ? 'جاري التفعيل والإرسال...' : 'Activating & Emailing...')}
-              labelIdle={
-                lang === 'ar'
-                  ? `اسحب لتفعيل وإرسال الإيميل (${approvalChecked.length}) →`
-                  : `Slide to Activate & Email (${approvalChecked.length}) →`
-              }
-              onComplete={handleSlideActivateAndEmail}
-            />
-            {onSendBatchEmail && (
-              <div className="text-[10px] font-bold text-[var(--mute)] text-end">
-                {lang === 'ar'
-                  ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
-                  : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
-              </div>
-            )}
+        <div className={`p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2 ${approvalChecked.length === 0 ? 'opacity-65' : ''}`}>
+          <SlideToActivateButton
+            count={approvalChecked.length}
+            lang={lang}
+            busy={busy || approvalChecked.length === 0}
+            labelBusy={
+              approvalChecked.length === 0
+                ? lang === 'ar'
+                  ? 'اختر حسابات من القائمة أعلاه للتفعيل وإرسال الإيميل →'
+                  : 'Select accounts above to Activate & Email →'
+                : progressText || (lang === 'ar' ? 'جاري التفعيل والإرسال...' : 'Activating & Emailing...')
+            }
+            labelIdle={
+              lang === 'ar'
+                ? `اسحب لتفعيل وإرسال الإيميل (${approvalChecked.length}) →`
+                : `Slide to Activate & Email (${approvalChecked.length}) →`
+            }
+            onComplete={handleSlideActivateAndEmail}
+          />
+          {onSendBatchEmail && (
+            <div className="text-[10px] font-bold text-[var(--mute)] text-end">
+              {lang === 'ar'
+                ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
+                : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
+            </div>
+          )}
+          {approvalChecked.length > 0 && (
             <div className="flex justify-start">
               <button
                 type="button"
@@ -611,8 +617,8 @@ export default function ApprovalPanel({
                 {lang === 'ar' ? `نقل إلى Fired (${approvalChecked.length})` : `Move to Fired (${approvalChecked.length})`}
               </button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
       {/* TABLE 3: Active (Emailed & Active Accounts — includes High Board) */}
