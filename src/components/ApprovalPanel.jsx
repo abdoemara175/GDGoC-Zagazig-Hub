@@ -1,9 +1,114 @@
-import { useState } from 'react';
-import { CheckSquare, Square, ShieldCheck, Search, Send, CheckCheck } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  CheckSquare,
+  Square,
+  ShieldCheck,
+  Search,
+  Send,
+  CheckCheck,
+  ChevronsRight,
+  PowerOff,
+} from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACKS, TRACK_MAP } from '../config/tracks';
 
 const ROLE_FILTERS = ['high_board', 'lead', 'co_lead', 'core_team', 'member'];
+
+function SlideToActivateButton({ count, lang, busy, onComplete }) {
+  const trackRef = useRef(null);
+  const [progress, setProgress] = useState(0); // 0 to 1
+  const [dragging, setDragging] = useState(false);
+
+  const updateFromClientX = (clientX) => {
+    const el = trackRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const thumbSize = 40;
+    const usable = Math.max(1, rect.width - thumbSize - 8);
+    const raw = (clientX - rect.left - thumbSize / 2 - 4) / usable;
+    const clamped = Math.max(0, Math.min(1, raw));
+    setProgress(clamped);
+    return clamped;
+  };
+
+  const handlePointerDown = (e) => {
+    if (busy) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setDragging(true);
+    updateFromClientX(e.clientX);
+  };
+
+  const handlePointerMove = (e) => {
+    if (!dragging || busy) return;
+    updateFromClientX(e.clientX);
+  };
+
+  const handlePointerUp = async (e) => {
+    if (!dragging || busy) return;
+    setDragging(false);
+    const finalVal = updateFromClientX(e.clientX);
+    if (finalVal >= 0.85) {
+      setProgress(1);
+      await onComplete();
+    }
+    setProgress(0);
+  };
+
+  return (
+    <div
+      ref={trackRef}
+      dir="ltr"
+      role="slider"
+      tabIndex={0}
+      aria-label={lang === 'ar' ? 'اسحب لتفعيل الحسابات المحددة' : 'Slide to activate selected accounts'}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress * 100)}
+      onKeyDown={async (e) => {
+        if (e.key === 'Enter' && !busy) {
+          setProgress(1);
+          await onComplete();
+          setProgress(0);
+        }
+      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={() => {
+        setDragging(false);
+        setProgress(0);
+      }}
+      className="relative h-12 w-full rounded-full border-2 border-[var(--ink)] bg-[var(--paper)] shadow-[3px_3px_0_var(--ink)] overflow-hidden select-none touch-none cursor-grab active:cursor-grabbing flex items-center justify-center"
+    >
+      {/* Green fill */}
+      <div
+        className="absolute inset-y-0 left-0 bg-[#34A853] transition-[width] duration-75"
+        style={{ width: `calc(${progress * 100}% + ${progress > 0 ? 24 : 0}px)` }}
+      />
+      {/* Label */}
+      <span
+        className={`relative z-10 text-xs sm:text-sm font-extrabold tracking-wide pointer-events-none ${
+          progress > 0.45 ? 'text-white' : 'text-[var(--ink)]'
+        }`}
+      >
+        {busy
+          ? lang === 'ar'
+            ? 'جاري التفعيل...'
+            : 'Activating...'
+          : lang === 'ar'
+          ? `اسحب لتفعيل (${count}) حساب ←`
+          : `Slide to Activate (${count}) →`}
+      </span>
+      {/* Draggable Thumb */}
+      <div
+        className="absolute top-1 z-20 w-9 h-9 rounded-full border-2 border-[var(--ink)] bg-[#34A853] text-white flex items-center justify-center shadow-[2px_2px_0_var(--ink)] pointer-events-none"
+        style={{ left: `calc(4px + ${progress} * (100% - 44px))` }}
+      >
+        <ChevronsRight className="w-4 h-4" />
+      </div>
+    </div>
+  );
+}
 
 export default function ApprovalPanel({
   currentUser,
@@ -16,8 +121,7 @@ export default function ApprovalPanel({
   const [roleFilters, setRoleFilters] = useState([]);
   const [trackFilters, setTrackFilters] = useState([]);
   const [checkedIds, setCheckedIds] = useState([]);
-  const [swipeVal, setSwipeVal] = useState(0);
-  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [batchMsg, setBatchMsg] = useState('');
 
   const baseList = users.filter((u) => {
@@ -64,10 +168,47 @@ export default function ApprovalPanel({
     setCheckedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
   };
 
-  const handleSwipeComplete = async (val) => {
-    setSwipeVal(val);
-    if (val < 95 || !onSendBatchEmail || sending) return;
-    setSending(true);
+  const handleSlideActivate = async () => {
+    if (!checkedIds.length || busy) return;
+    setBusy(true);
+    setBatchMsg('');
+    try {
+      await Promise.all(checkedIds.map((id) => onToggleActive(id, true)));
+      setBatchMsg(
+        lang === 'ar'
+          ? `تم تفعيل ${checkedIds.length} حساب بنجاح!`
+          : `Activated ${checkedIds.length} selected account(s)!`
+      );
+      setCheckedIds([]);
+    } catch (err) {
+      setBatchMsg(err.message || 'Failed to activate accounts');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBatchDeactivate = async () => {
+    if (!checkedIds.length || busy) return;
+    setBusy(true);
+    setBatchMsg('');
+    try {
+      await Promise.all(checkedIds.map((id) => onToggleActive(id, false)));
+      setBatchMsg(
+        lang === 'ar'
+          ? `تم إيقاف ${checkedIds.length} حساب.`
+          : `Deactivated ${checkedIds.length} selected account(s).`
+      );
+      setCheckedIds([]);
+    } catch (err) {
+      setBatchMsg(err.message || 'Failed to deactivate accounts');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBatchEmail = async () => {
+    if (!onSendBatchEmail || !checkedIds.length || busy) return;
+    setBusy(true);
     setBatchMsg('');
     try {
       const targets = baseList.filter((u) => checkedIds.includes(u.id));
@@ -81,8 +222,7 @@ export default function ApprovalPanel({
     } catch (err) {
       setBatchMsg(err.message || 'Failed to send batch email');
     } finally {
-      setSending(false);
-      setSwipeVal(0);
+      setBusy(false);
     }
   };
 
@@ -94,7 +234,7 @@ export default function ApprovalPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-xl flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-[#34A853]" />
-          {lang === 'ar' ? 'مراجعة وتفعيل الحسابات (Checkboxes)' : 'Account Approvals (Checkboxes)'}
+          {lang === 'ar' ? 'مراجعة وتفعيل الحسابات' : 'Account Approvals'}
         </h3>
         <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
           {checkedIds.length > 0 && (
@@ -201,30 +341,41 @@ export default function ApprovalPanel({
         </div>
       </div>
 
+      {/* Checkbox-only User Cards (no per-card Active button) */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto overflow-x-hidden pe-1">
         {list.map((u) => {
           const isChecked = checkedIds.includes(u.id);
           return (
-            <div
+            <button
               key={u.id}
-              className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center justify-between gap-2 transition ${
-                u.active ? 'bg-green-50 dark:bg-green-950/25' : 'opacity-80'
+              type="button"
+              onClick={() => toggleChecked(u.id)}
+              aria-pressed={isChecked}
+              className={`paper-card-sm min-w-0 w-full p-2.5 flex items-center gap-2.5 text-start transition cursor-pointer ${
+                isChecked
+                  ? 'ring-2 ring-[#4285F4] bg-blue-50/70 dark:bg-blue-950/30'
+                  : u.active
+                  ? 'bg-green-50/60 dark:bg-green-950/20'
+                  : 'opacity-75'
               }`}
             >
-              <button
-                type="button"
-                onClick={() => toggleChecked(u.id)}
-                aria-label={`Select ${u.name}`}
-                className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)]"
-              >
+              <span className="shrink-0 p-1 rounded border border-[var(--ink)] bg-[var(--paper)]">
                 {isChecked ? (
                   <CheckSquare className="w-4 h-4 text-[#4285F4]" />
                 ) : (
                   <Square className="w-4 h-4 text-[var(--mute)]" />
                 )}
-              </button>
-              <div className="min-w-0 flex-1 text-start">
-                <div className="font-extrabold text-sm truncate">{u.name}</div>
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-extrabold text-sm truncate flex items-center gap-1.5">
+                  <span
+                    className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+                      u.active ? 'bg-[#34A853]' : 'bg-neutral-400'
+                    }`}
+                    title={u.active ? 'Active' : 'Inactive'}
+                  />
+                  <span className="truncate">{u.name}</span>
+                </div>
                 <div className="text-[11px] font-bold text-[var(--mute)] truncate">
                   {u.role === 'high_board'
                     ? u.title || t('role_high_board')
@@ -234,46 +385,51 @@ export default function ApprovalPanel({
                         .join(', ')} (${t(`role_${u.role}`)})`}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => onToggleActive(u.id, !u.active)}
-                title={u.active ? 'Deactivate' : 'Activate'}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[var(--ink)] shrink-0 ${
-                  u.active ? 'bg-[#34A853] text-white' : 'bg-[var(--paper)] text-[var(--mute)]'
-                }`}
-              >
-                {u.active ? (lang === 'ar' ? 'مُفعّل' : 'Active') : (lang === 'ar' ? 'موقوف' : 'Off')}
-              </button>
-            </div>
+            </button>
           );
         })}
       </div>
 
-      {/* Swipe to Send Email to Checked Users */}
-      {onSendBatchEmail && checkedIds.length > 0 && (
-        <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
-            <span className="flex items-center gap-1.5 text-[#4285F4]">
-              <Send className="w-3.5 h-3.5" />
-              {lang === 'ar'
-                ? `اسحب لليمين لإرسال إيميل البوابة لـ ${checkedIds.length} حساب`
-                : `Swipe right to email ${checkedIds.length} selected account(s)`}
-            </span>
-            <span className="text-[10px] text-[var(--mute)]">
-              {lang === 'ar' ? 'حد Gmail اليومي: 100 رسالة/يوم' : 'Gmail daily limit: 100 emails/day'}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={swipeVal}
-            disabled={sending}
-            onChange={(e) => handleSwipeComplete(Number(e.target.value))}
-            onMouseUp={() => { if (swipeVal < 95) setSwipeVal(0); }}
-            onTouchEnd={() => { if (swipeVal < 95) setSwipeVal(0); }}
-            className="w-full accent-[#34A853] cursor-pointer"
+      {/* Bottom Slide-to-Activate Button + Batch Actions */}
+      {checkedIds.length > 0 && (
+        <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2.5">
+          <SlideToActivateButton
+            count={checkedIds.length}
+            lang={lang}
+            busy={busy}
+            onComplete={handleSlideActivate}
           />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleBatchDeactivate}
+                className="paper-btn bg-[var(--paper)] px-3 py-1.5 text-xs inline-flex items-center gap-1 text-[#EA4335]"
+              >
+                <PowerOff className="w-3.5 h-3.5" />
+                {lang === 'ar' ? `إيقاف المحدد (${checkedIds.length})` : `Deactivate (${checkedIds.length})`}
+              </button>
+              {onSendBatchEmail && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleBatchEmail}
+                  className="paper-btn bg-[#4285F4] text-white px-3 py-1.5 text-xs inline-flex items-center gap-1"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {lang === 'ar'
+                    ? `إرسال إيميل البوابة (${checkedIds.length})`
+                    : `Send Portal Email (${checkedIds.length})`}
+                </button>
+              )}
+            </div>
+            {onSendBatchEmail && (
+              <span className="text-[10px] font-bold text-[var(--mute)]">
+                {lang === 'ar' ? 'حد Gmail اليومي: 100 رسالة/يوم' : 'Gmail daily limit: 100 emails/day'}
+              </span>
+            )}
+          </div>
         </div>
       )}
 

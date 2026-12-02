@@ -261,7 +261,8 @@ function PortalShell() {
       {toastMsg && (
         <div
           role="status"
-          className="paper-card-sm fixed bottom-5 start-5 z-50 bg-[#34A853] text-white px-4 py-2 text-xs font-extrabold"
+          style={{ backgroundColor: '#34A853', color: '#ffffff' }}
+          className="paper-card-sm fixed bottom-5 start-5 z-50 px-4 py-2 text-xs font-extrabold"
         >
           {toastMsg}
         </div>

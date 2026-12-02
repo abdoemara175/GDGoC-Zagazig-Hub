@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { IS_LIVE } from '../config/firebase';
 
 const DEMO_ACCOUNTS = [
-  { label: 'High Board (Abdelrahman)', u: 'abdo', p: 'demo123', badge: '#4285F4' },
+  { label: 'High Board (Abdelrahman)', u: 'abdo', p: '123456', badge: '#4285F4' },
   { label: 'AI Lead (Amany)', u: 'amany', p: 'demo123', badge: '#34A853' },
   { label: 'Core Team (Omar)', u: 'omar_core', p: 'demo123', badge: '#FBBC04' },
   { label: 'Member (Sara)', u: 'sara', p: 'demo123', badge: '#EA4335' },
@@ -13,7 +13,7 @@ const DEMO_ACCOUNTS = [
 
 export default function LoginPage({ onEnterGuest }) {
   const { signIn } = useAuth();
-  const { t, toggleLang, theme, toggleTheme } = useLanguage();
+  const { t, lang, toggleLang, theme, toggleTheme } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -208,7 +208,15 @@ export default function LoginPage({ onEnterGuest }) {
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={
+                showPassword
+                  ? lang === 'ar'
+                    ? 'إخفاء كلمة المرور'
+                    : 'Hide password'
+                  : lang === 'ar'
+                  ? 'إظهار كلمة المرور'
+                  : 'Show password'
+              }
               className="absolute inset-y-0 end-2.5 flex items-center text-[var(--mute)] hover:text-[var(--ink)]"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

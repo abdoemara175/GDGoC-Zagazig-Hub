@@ -156,11 +156,13 @@ export async function fetchPortalData(user) {
     joinRequests = jrSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   }
 
+  const isTrackLead = user.role === 'lead' || user.role === 'co_lead';
   const sessions = sessSnap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .filter(
       (s) =>
         isBoard ||
+        (isTrackLead && s.trackId !== 'general' && trackIds.includes(s.trackId)) ||
         !s.targetRoles ||
         s.targetRoles.includes('all') ||
         s.targetRoles.includes(user.role)

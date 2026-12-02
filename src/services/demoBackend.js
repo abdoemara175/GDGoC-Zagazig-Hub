@@ -311,10 +311,15 @@ export class DemoBackend {
 
     const tasks = db.tasks.filter((t) => this._canAccessTrack(user, t.trackId));
     const announcements = db.announcements.filter((a) => this._canAccessTrack(user, a.trackId));
+    const isTrackLead = user.role === 'lead' || user.role === 'co_lead';
     const sessions = db.sessions.filter((s) => {
       const trackOk = s.trackId === 'general' || this._canAccessTrack(user, s.trackId);
       const roleOk =
-        isBoard || !s.targetRoles || s.targetRoles.includes('all') || s.targetRoles.includes(user.role);
+        isBoard ||
+        (isTrackLead && s.trackId !== 'general' && user.trackIds.includes(s.trackId)) ||
+        !s.targetRoles ||
+        s.targetRoles.includes('all') ||
+        s.targetRoles.includes(user.role);
       return trackOk && roleOk;
     });
     const progress = db.progress.filter((p) => {
