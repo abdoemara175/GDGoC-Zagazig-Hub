@@ -64,7 +64,11 @@ export async function fetchPortalData(user) {
     fullTrackScope ? collection(db, colName) : query(collection(db, colName), where('trackId', 'in', trackIds.slice(0, 10)));
 
   const [tasksSnap, annSnap, sessSnap, matSnap] = await Promise.all([
-    getDocs(scopedQuery('tasks')),
+    getDocs(
+      fullTrackScope
+        ? collection(db, 'tasks')
+        : query(collection(db, 'tasks'), where('trackId', 'in', ['general', ...trackIds].slice(0, 10)))
+    ),
     getDocs(
       fullTrackScope
         ? collection(db, 'announcements')
@@ -179,7 +183,7 @@ export async function fetchPortalData(user) {
       });
 
   return {
-    tasks: tasksSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    tasks: filterTargeted(tasksSnap.docs),
     announcements: filterTargeted(annSnap.docs),
     sessions,
     materials: filterTargeted(matSnap.docs),
@@ -207,8 +211,8 @@ function mirrorToSheets(body) {
 
 export async function createTask(user, payload) {
   if (!IS_LIVE) return demoBackend.createTask(user.id, payload);
-  const ref = await addDoc(collection(db, 'tasks'), {
-    trackId: payload.trackId,
+  const docData = {
+    trackId: payload.trackId || 'general',
     title: payload.title,
     description: payload.description || '',
     links: payload.links || [],
@@ -217,7 +221,10 @@ export async function createTask(user, payload) {
     createdBy: user.id,
     createdByName: user.name,
     createdAt: serverTimestamp(),
-  });
+  };
+  if (payload.targetRoles?.length) docData.targetRoles = payload.targetRoles;
+  if (payload.targetTrackIds?.length) docData.targetTrackIds = payload.targetTrackIds;
+  const ref = await addDoc(collection(db, 'tasks'), docData);
   mirrorToSheets({
     action: 'syncTask',
     id: ref.id,

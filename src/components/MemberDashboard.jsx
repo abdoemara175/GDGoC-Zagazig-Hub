@@ -23,7 +23,9 @@ export default function MemberDashboard({ user, track, data, actions }) {
   const [subLinks, setSubLinks] = useState({});
   const [subErrors, setSubErrors] = useState({});
 
-  const tasks = data.tasks.filter((x) => x.trackId === track.id);
+  const tasks = data.tasks.filter(
+    (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
+  );
   const announcements = data.announcements.filter(
     (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
   );

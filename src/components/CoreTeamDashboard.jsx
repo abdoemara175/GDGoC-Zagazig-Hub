@@ -11,7 +11,9 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
   const [taskForm, setTaskForm] = useState({ title: '', description: '', links: '', deadline: '' });
   const [annForm, setAnnForm] = useState({ title: '', body: '' });
 
-  const tasks = data.tasks.filter((x) => x.trackId === track.id);
+  const tasks = data.tasks.filter(
+    (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
+  );
   const announcements = data.announcements.filter(
     (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
   );

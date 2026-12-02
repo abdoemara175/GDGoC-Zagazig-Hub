@@ -19,7 +19,9 @@ export default function TrackWorkspace({ user, track, data, actions }) {
   const [annForm, setAnnForm] = useState({ title: '', body: '', kind: 'update' });
   const [fbForm, setFbForm] = useState({ taskId: '', studentId: '', text: '' });
 
-  const tasks = data.tasks.filter((x) => x.trackId === track.id);
+  const tasks = data.tasks.filter(
+    (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
+  );
   const announcements = data.announcements.filter(
     (x) => x.trackId === track.id || x.trackId === 'general' || (x.targetTrackIds || []).includes(track.id)
   );

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Mail, UserPlus, Users, CheckCircle2, ClipboardList, Megaphone } from 'lucide-react';
+import { Download, Mail, UserPlus, Users, CheckCircle2, ClipboardList, Megaphone, X, Eye } from 'lucide-react';
 import { TRACKS } from '../config/tracks';
 import { getAllowedTracks } from '../utils/roleAccess';
 import { useLanguage } from '../context/LanguageContext';
@@ -7,20 +7,35 @@ import { downloadCsv } from '../services/csvExport';
 import TrackWorkspace from './TrackWorkspace';
 import AdminUsersModal from './AdminUsersModal';
 import ApprovalPanel from './ApprovalPanel';
+import MaterialsCard from './MaterialsCard';
 import { sendEmailViaAppsScript } from '../services/api';
 import { safeHttpUrl } from '../utils/urlSafety';
 
 export default function HighBoardDashboard({
   user,
   data,
+  mode = 'manage',
   selectedTrackId,
   onSelectTrack,
   actions,
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [showAddUser, setShowAddUser] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [showAnnModal, setShowAnnModal] = useState(false);
+  const [showTaskModal, setShowTaskModal] = useState(false);
+  const [showMatSection, setShowMatSection] = useState(false);
+  const [selectedJoinReq, setSelectedJoinReq] = useState(null);
+  const [joinSwipe, setJoinSwipe] = useState(0);
+  const [approvingJoin, setApprovingJoin] = useState(false);
+  const [taskForm, setTaskForm] = useState({
+    title: '',
+    description: '',
+    deadline: '',
+    links: '',
+    targetTrackIds: [],
+    targetRoles: ['all'],
+  });
   const [annForm, setAnnForm] = useState({
     title: '',
     body: '',
@@ -103,6 +118,89 @@ export default function HighBoardDashboard({
 
   const scopedTracks = getAllowedTracks(user);
   const activeTrack = scopedTracks.find((tr) => tr.id === selectedTrackId) || scopedTracks[0] || TRACKS[0];
+
+  const handleBatchPortalEmail = async (targets) => {
+    const portalUrl = 'https://abdoemara175.github.io/GDGoC-Zagazig-Hub/';
+    for (const target of targets) {
+      await sendEmailViaAppsScript({
+        to: target.email,
+        subject: 'GDG On Campus Zagazig (Season 5) — Portal Access',
+        body: [
+          `Hello ${target.name},`,
+          '',
+          `Your account on GDG On Campus Zagazig (Season 5 Hub) is ready:`,
+          `• Portal: ${portalUrl}`,
+          `• Email (Username): ${target.email}`,
+          `• Role: ${target.title || target.role}`,
+          '',
+          'Best regards,',
+          'Abdelrahman Emara',
+          'Chapter Lead · GDG On Campus Zagazig',
+        ].join('\n'),
+      });
+    }
+  };
+
+  const handleSwipeApproveJoin = async (val) => {
+    setJoinSwipe(val);
+    if (val < 95 || !selectedJoinReq || approvingJoin) return;
+    setApprovingJoin(true);
+    try {
+      await actions.reviewJoinRequest(selectedJoinReq.id, 'approved');
+      await actions.createUser({
+        name: selectedJoinReq.name,
+        email: selectedJoinReq.email,
+        phone: selectedJoinReq.phone || '',
+        role: 'member',
+        title: `${selectedJoinReq.trackId} (Member)`,
+        trackIds: [selectedJoinReq.trackId || 'ai'],
+      });
+      setSelectedJoinReq(null);
+    } finally {
+      setApprovingJoin(false);
+      setJoinSwipe(0);
+    }
+  };
+
+  if (mode === 'tracks') {
+    return (
+      <div className="space-y-6">
+        <section className="paper-card p-4">
+          <h2 className="font-display text-lg mb-3">{t('allTracks')}</h2>
+          <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-1">
+            {scopedTracks.map((tr) => {
+              const active = tr.id === activeTrack.id;
+              return (
+                <button
+                  key={tr.id}
+                  type="button"
+                  onClick={() => onSelectTrack(tr.id)}
+                  className={`paper-btn shrink-0 px-3 py-1.5 text-xs flex items-center gap-2 ${
+                    active ? 'text-white' : 'bg-white'
+                  }`}
+                  style={active ? { backgroundColor: tr.color } : undefined}
+                >
+                  <img
+                    src={`${import.meta.env.BASE_URL}${tr.image}`}
+                    alt={tr.name}
+                    className="w-5 h-5 rounded-full object-cover border border-[#231f2e]"
+                  />
+                  <span>{tr.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <TrackWorkspace
+          user={user}
+          track={activeTrack}
+          data={data}
+          actions={actions}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -214,7 +312,152 @@ export default function HighBoardDashboard({
           <Megaphone className="w-4 h-4" />
           {t('addAnnouncement')}
         </button>
+        <button
+          type="button"
+          onClick={() => setShowTaskModal((v) => !v)}
+          className="paper-btn bg-[#231f2e] text-white px-4 py-2 text-sm flex items-center gap-2"
+        >
+          <ClipboardList className="w-4 h-4" />
+          {lang === 'ar' ? 'تاسك عام' : 'Chapter Task'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowMatSection((v) => !v)}
+          className="paper-btn bg-[var(--paper-sm)] px-4 py-2 text-sm flex items-center gap-2"
+        >
+          {lang === 'ar' ? 'مراجع عامة' : 'Chapter Materials'}
+        </button>
       </div>
+
+      {showTaskModal && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const links = taskForm.links
+              .split(/\s+/)
+              .map((s) => s.trim())
+              .filter((s) => /^https?:\/\//i.test(s));
+            await actions.createTask({
+              trackId: taskForm.targetTrackIds.length === 1 ? taskForm.targetTrackIds[0] : 'general',
+              targetTrackIds: taskForm.targetTrackIds.length > 1 ? taskForm.targetTrackIds : undefined,
+              targetRoles: taskForm.targetRoles,
+              title: taskForm.title,
+              description: taskForm.description,
+              deadline: taskForm.deadline,
+              links,
+            });
+            setTaskForm({ title: '', description: '', deadline: '', links: '', targetTrackIds: [], targetRoles: ['all'] });
+            setShowTaskModal(false);
+          }}
+          className="paper-card p-5 space-y-3"
+        >
+          <h3 className="font-display text-lg flex items-center gap-2">
+            <ClipboardList className="w-5 h-5 text-[#4285F4]" />
+            {lang === 'ar' ? 'إضافة تاسك عام / موجه' : 'Add Chapter-Wide / Targeted Task'}
+          </h3>
+          <input
+            required
+            placeholder={t('title')}
+            value={taskForm.title}
+            onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+            className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-sm font-bold"
+          />
+          <textarea
+            placeholder={t('description')}
+            value={taskForm.description}
+            onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
+            className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-sm font-semibold"
+          />
+          <div className="grid sm:grid-cols-2 gap-3">
+            <input
+              type="date"
+              required
+              value={taskForm.deadline}
+              onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })}
+              className="border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-sm font-semibold"
+            />
+            <input
+              dir="ltr"
+              placeholder="https://..."
+              value={taskForm.links}
+              onChange={(e) => setTaskForm({ ...taskForm, links: e.target.value })}
+              className="border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-sm font-semibold"
+            />
+          </div>
+          <div>
+            <div className="text-xs font-extrabold text-[var(--mute)] mb-1">Target Roles</div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'all', label: 'All Roles' },
+                { id: 'lead', label: 'Leads' },
+                { id: 'co_lead', label: 'Co-Leads' },
+                { id: 'core_team', label: 'Core Team' },
+                { id: 'member', label: 'Members' },
+              ].map((r) => {
+                const active = taskForm.targetRoles.includes(r.id);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      if (r.id === 'all') setTaskForm({ ...taskForm, targetRoles: ['all'] });
+                      else {
+                        const curr = taskForm.targetRoles.filter((x) => x !== 'all');
+                        const next = curr.includes(r.id) ? curr.filter((x) => x !== r.id) : [...curr, r.id];
+                        setTaskForm({ ...taskForm, targetRoles: next.length ? next : ['all'] });
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-xs font-extrabold border border-[var(--ink)] ${
+                      active ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper-sm)] text-[var(--ink)]'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs font-extrabold text-[var(--mute)] mb-1">Target Tracks (leave empty for All Tracks)</div>
+            <div className="flex flex-wrap gap-1.5">
+              {scopedTracks.map((tr) => {
+                const active = taskForm.targetTrackIds.includes(tr.id);
+                return (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => {
+                      const next = active
+                        ? taskForm.targetTrackIds.filter((id) => id !== tr.id)
+                        : [...taskForm.targetTrackIds, tr.id];
+                      setTaskForm({ ...taskForm, targetTrackIds: next });
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border border-[var(--ink)] ${
+                      active ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper-sm)] text-[var(--ink)]'
+                    }`}
+                  >
+                    {tr.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <button type="submit" className="paper-btn bg-[#34A853] text-white px-4 py-1.5 text-xs">
+            {t('save')}
+          </button>
+        </form>
+      )}
+
+      {showMatSection && (
+        <MaterialsCard
+          user={user}
+          trackId="general"
+          materials={data.materials || []}
+          canEdit={true}
+          onAdd={actions.addMaterial}
+          onDelete={actions.deleteMaterial}
+        />
+      )}
 
       {showAnnModal && (
         <form
@@ -425,41 +668,7 @@ export default function HighBoardDashboard({
         currentUser={user}
         users={data.users}
         onToggleActive={actions.toggleUserActive}
-      />
-
-      {/* All 17 Tracks & Committees Switcher */}
-      <section className="paper-card p-4">
-        <h2 className="font-display text-lg mb-3">{t('allTracks')}</h2>
-        <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-1">
-          {scopedTracks.map((tr) => {
-            const active = tr.id === activeTrack.id;
-            return (
-              <button
-                key={tr.id}
-                type="button"
-                onClick={() => onSelectTrack(tr.id)}
-                className={`paper-btn shrink-0 px-3 py-1.5 text-xs flex items-center gap-2 ${
-                  active ? 'text-white' : 'bg-white'
-                }`}
-                style={active ? { backgroundColor: tr.color } : undefined}
-              >
-                <img
-                  src={`${import.meta.env.BASE_URL}${tr.image}`}
-                  alt={tr.name}
-                  className="w-5 h-5 rounded-full object-cover border border-[#231f2e]"
-                />
-                <span>{tr.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <TrackWorkspace
-        user={user}
-        track={activeTrack}
-        data={data}
-        actions={actions}
+        onSendBatchEmail={handleBatchPortalEmail}
       />
 
       {(data.joinRequests || []).length > 0 && (
@@ -471,35 +680,80 @@ export default function HighBoardDashboard({
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-extrabold text-sm">{jr.name} · <span className="text-[#4285F4] uppercase">{jr.trackId}</span></div>
                   <div className="text-[var(--mute)] font-semibold" dir="ltr">{jr.email} · {jr.phone}</div>
-                  {(jr.university || jr.faculty || jr.major || jr.academicYear) && (
-                    <div className="text-[var(--mute)]">{[jr.university, jr.faculty, jr.major, jr.academicYear].filter(Boolean).join(' · ')}</div>
-                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full font-extrabold border border-[var(--ink)] bg-[var(--paper)] capitalize">{jr.status}</span>
-                  {jr.status === 'pending' && actions.reviewJoinRequest && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => actions.reviewJoinRequest(jr.id, 'approved')}
-                        className="paper-btn bg-[#34A853] text-white px-2.5 py-1 text-xs"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => actions.reviewJoinRequest(jr.id, 'rejected')}
-                        className="paper-btn bg-[#EA4335] text-white px-2.5 py-1 text-xs"
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setJoinSwipe(0); setSelectedJoinReq(jr); }}
+                    className="paper-btn bg-[#4285F4] text-white px-2.5 py-1 text-xs inline-flex items-center gap-1"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    {lang === 'ar' ? 'تفاصيل ومراجعة' : 'Review'}
+                  </button>
                 </div>
               </div>
             ))}
           </div>
         </section>
+      )}
+
+      {selectedJoinReq && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="paper-card w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b-2 border-dashed border-[var(--ink)]/20 pb-2">
+              <h3 className="font-display text-xl">{selectedJoinReq.name}</h3>
+              <button type="button" onClick={() => setSelectedJoinReq(null)} className="paper-btn bg-[var(--paper-sm)] p-1.5">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5 text-xs font-bold">
+              <div><span className="text-[var(--mute)]">Email:</span> <span dir="ltr">{selectedJoinReq.email}</span></div>
+              <div><span className="text-[var(--mute)]">Phone:</span> <span dir="ltr">{selectedJoinReq.phone}</span></div>
+              <div><span className="text-[var(--mute)]">Track:</span> <span className="uppercase text-[#4285F4]">{selectedJoinReq.trackId}</span></div>
+              <div><span className="text-[var(--mute)]">University:</span> {selectedJoinReq.university || '—'}</div>
+              <div><span className="text-[var(--mute)]">Faculty / Major:</span> {[selectedJoinReq.faculty, selectedJoinReq.major].filter(Boolean).join(' · ') || '—'}</div>
+              <div><span className="text-[var(--mute)]">Academic Year:</span> {selectedJoinReq.academicYear || '—'}</div>
+              {selectedJoinReq.note && (
+                <div className="p-2 rounded-lg bg-[var(--paper-sm)] border border-[var(--ink)]/20">{selectedJoinReq.note}</div>
+              )}
+            </div>
+            {selectedJoinReq.status === 'pending' && actions.reviewJoinRequest && (
+              <div className="space-y-3 pt-2 border-t-2 border-dashed border-[var(--ink)]/20">
+                <div className="p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-1.5">
+                  <div className="text-xs font-extrabold text-[#34A853]">
+                    {approvingJoin
+                      ? (lang === 'ar' ? 'جاري التفعيل وإرسال الإيميل...' : 'Approving & sending credentials...')
+                      : (lang === 'ar' ? 'اسحب لليمين للقبول وإرسال الإيميل تلقائياً' : 'Swipe right to Approve & Email Credentials')}
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={joinSwipe}
+                    disabled={approvingJoin}
+                    onChange={(e) => handleSwipeApproveJoin(Number(e.target.value))}
+                    onMouseUp={() => { if (joinSwipe < 95) setJoinSwipe(0); }}
+                    onTouchEnd={() => { if (joinSwipe < 95) setJoinSwipe(0); }}
+                    className="w-full accent-[#34A853] cursor-pointer"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await actions.reviewJoinRequest(selectedJoinReq.id, 'rejected');
+                      setSelectedJoinReq(null);
+                    }}
+                    className="paper-btn bg-[#EA4335] text-white px-3 py-1.5 text-xs"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {isChapterOrHrLead && (data.auditLogs || []).length > 0 && (

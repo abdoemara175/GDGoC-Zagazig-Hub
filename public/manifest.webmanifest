@@ -1,7 +1,10 @@
 {
+  "id": "/GDGoC-Zagazig-Hub/",
   "name": "GDG On Campus Zagazig Hub (S5)",
   "short_name": "GDGoC Zagazig",
+  "description": "Official GDG On Campus Zagazig University Season 5 Portal for sessions, tasks, materials, and community tracking.",
   "start_url": "/GDGoC-Zagazig-Hub/",
+  "scope": "/GDGoC-Zagazig-Hub/",
   "display": "standalone",
   "background_color": "#f3ede2",
   "theme_color": "#4285F4",
@@ -9,7 +12,8 @@
     {
       "src": "media/GDG On Campus Zagazig.jpg",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }

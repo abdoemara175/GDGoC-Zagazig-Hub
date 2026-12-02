@@ -363,6 +363,7 @@ service cloud.firestore {
     function isValidTask(data) {
       return hasOnlyAllowedFields([
           'trackId', 'title', 'description', 'links', 'deadline', 'imageUrl',
+          'targetTrackIds', 'targetRoles',
           'createdBy', 'createdByName', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
@@ -376,6 +377,12 @@ service cloud.firestore {
         data.deadline is string &&
         (data.deadline == '' || data.deadline.matches('^\\d{4}-\\d{2}-\\d{2}$')) &&
         (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000)) &&
+        (!('targetTrackIds' in data) || isValidList(data.targetTrackIds, 25)) &&
+        (!('targetRoles' in data) ||
+          (isValidList(data.targetRoles, 10) &&
+            data.targetRoles.hasOnly([
+              'all', 'high_board', 'lead', 'co_lead', 'core_team', 'member'
+            ]))) &&
         validString(data.createdBy, 1, 128) &&
         validString(data.createdByName, 1, 100) &&
         data.createdAt is timestamp &&
@@ -710,15 +717,26 @@ service cloud.firestore {
       }
     }
 
-    // Tasks: Track-scoped CRUD. Non-HR Core Team can only update/delete their own authored tasks;
+    // Tasks: Track-scoped CRUD (plus 'general' or targeted tasks managed by High Board).
+    // Non-HR Core Team can only update/delete their own authored tasks;
     // HR Core Team has Lead-level access on tracks they cover.
     match /tasks/{taskId} {
       allow read: if isHighBoard() ||
-        (isActiveUser() && hasTrack(resource.data.trackId)) ||
-        hrCoreCoversTrack(resource.data.trackId);
+        (isLeadOrCoLead() && hasTrack(resource.data.trackId)) ||
+        hrCoreCoversTrack(resource.data.trackId) ||
+        (isActiveUser() &&
+          (resource.data.trackId == 'general' ||
+            hasTrack(resource.data.trackId) ||
+            (resource.data.keys().hasAny(['targetTrackIds']) &&
+              sharesTrack(resource.data.targetTrackIds))) &&
+          (!resource.data.keys().hasAny(['targetRoles']) ||
+            (resource.data.targetRoles is list &&
+              ('all' in resource.data.targetRoles ||
+                userRole() in resource.data.targetRoles))));
 
       allow create: if isValidTask(request.resource.data) &&
         request.resource.data.createdBy == request.auth.uid &&
+        (!('targetTrackIds' in request.resource.data) || isHighBoard()) &&
         (isHighBoard() ||
           ((isLeadOrCoLead() || isCoreTeam()) && hasTrack(request.resource.data.trackId)) ||
           hrCoreCoversTrack(request.resource.data.trackId));

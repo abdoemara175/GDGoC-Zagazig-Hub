@@ -161,7 +161,7 @@ function PortalShell() {
           }}
         />
 
-      {/* Top Navigation Tabs: Sessions first, then Track/Overview */}
+      {/* Top Navigation Tabs: Sessions first, then Manage (High Board) + Tracks/Overview */}
       <div className="flex flex-wrap gap-2.5 mb-6">
         <button
           type="button"
@@ -173,7 +173,28 @@ function PortalShell() {
           {t('sessionsTab')}
         </button>
 
-        {user.role === 'high_board' || allowedTracks.length <= 1 ? (
+        {user.role === 'high_board' ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setTab('manage')}
+              className={`paper-btn px-4 py-2 text-sm ${
+                tab === 'manage' ? 'bg-[#EA4335] text-white' : 'bg-[var(--paper-sm)]'
+              }`}
+            >
+              {lang === 'ar' ? 'الإدارة والاعتمادات (Manage)' : 'Manage'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('workspace')}
+              className={`paper-btn px-4 py-2 text-sm ${
+                tab === 'workspace' ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper-sm)]'
+              }`}
+            >
+              {lang === 'ar' ? 'التراكات واللجان' : 'Tracks & Committees'}
+            </button>
+          </>
+        ) : allowedTracks.length <= 1 ? (
           <button
             type="button"
             onClick={() => setTab('workspace')}
@@ -181,7 +202,7 @@ function PortalShell() {
               tab === 'workspace' ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper-sm)]'
             }`}
           >
-            {user.role === 'high_board' ? t('overview') : activeTrack.name}
+            {activeTrack.name}
           </button>
         ) : (
           allowedTracks.map((tr) => (
@@ -215,6 +236,7 @@ function PortalShell() {
         <HighBoardDashboard
           user={user}
           data={data}
+          mode={tab === 'manage' ? 'manage' : 'tracks'}
           selectedTrackId={activeTrack.id}
           onSelectTrack={setSelectedTrackId}
           actions={actions}
