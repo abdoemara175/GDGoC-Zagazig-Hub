@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Video, Calendar, Clock, Plus, ExternalLink, Star, CheckCircle2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Video, Calendar, Clock, Plus, ExternalLink, Star, CheckCircle2, Timer, Lock } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACK_MAP } from '../config/tracks';
 import { safeHttpUrl } from '../utils/urlSafety';
 import { isManagerialCoreAsMember } from '../utils/roleAccess';
 import { validateSessionForm } from '../utils/formValidation';
+import { formatCountdown, getSessionState } from '../utils/countdown';
 
 const ROLE_OPTIONS = [
   { id: 'lead', label: 'Lead' },
@@ -43,7 +44,13 @@ export default function SessionsTab({
   onRateSession,
 }) {
   const { lang, t } = useLanguage();
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [showForm, setShowForm] = useState(false);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
   const [sessionErr, setSessionErr] = useState('');
   const [ratingSessionId, setRatingSessionId] = useState(null);
   const [evalForm, setEvalForm] = useState({
@@ -149,15 +156,63 @@ export default function SessionsTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={safeHttpUrl(s.link)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="paper-btn text-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
-            style={{ backgroundColor: accentColor }}
-          >
-            <ExternalLink className="w-3.5 h-3.5" /> Google Meet
-          </a>
+          {(() => {
+            const st = getSessionState(s, nowMs);
+            return (
+              <>
+                {st.status === 'upcoming' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border border-[var(--ink)] bg-amber-100 text-[#231f2e]">
+                    <Timer className="w-3.5 h-3.5" />
+                    {lang === 'ar' ? 'يبدأ خلال' : 'Starts in'} {formatCountdown(st.remainingMs)}
+                  </span>
+                )}
+                {st.status === 'starting_soon' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border border-[var(--ink)] bg-green-100 text-[#34A853]">
+                    <Timer className="w-3.5 h-3.5" />
+                    {lang === 'ar' ? 'يبدأ خلال' : 'Starting in'} {formatCountdown(st.remainingMs)}
+                  </span>
+                )}
+                {st.status === 'live' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold border border-[var(--ink)] bg-[#EA4335] text-white">
+                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                    {lang === 'ar' ? 'مباشر الآن' : 'LIVE NOW'} · {formatCountdown(st.remainingMs)}
+                  </span>
+                )}
+                {st.status === 'ended' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border border-[var(--ink)] bg-[var(--paper)] text-[var(--mute)]">
+                    {lang === 'ar' ? 'انتهى السيشن' : 'Session Ended'}
+                  </span>
+                )}
+
+                {st.linkEnabled ? (
+                  <a
+                    href={safeHttpUrl(s.link)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="paper-btn text-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Google Meet
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="paper-btn bg-[var(--paper)] text-[var(--mute)] px-3 py-1.5 text-xs inline-flex items-center gap-1.5 opacity-70"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    {st.status === 'ended'
+                      ? lang === 'ar'
+                        ? 'الرابط مغلق'
+                        : 'Link Closed'
+                      : lang === 'ar'
+                      ? 'يفتح قبل السيشن بـ 5 دقائق'
+                      : 'Opens 5m before session'}
+                  </button>
+                )}
+              </>
+            );
+          })()}
 
           {!isBoard && !myEval && (
             <button

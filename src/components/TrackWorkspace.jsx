@@ -6,6 +6,7 @@ import { BRANDING_SUBTRACKS } from '../utils/roleAccess';
 import BestMembersCard from './BestMembersCard';
 import ApprovalPanel from './ApprovalPanel';
 import MaterialsCard from './MaterialsCard';
+import TaskCountdownBadge from './TaskCountdownBadge';
 import { safeHttpUrl } from '../utils/urlSafety';
 
 export default function TrackWorkspace({ user, track, data, actions }) {
@@ -309,6 +310,7 @@ export default function TrackWorkspace({ user, track, data, actions }) {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#6b6478]">
                       <span>📅 {task.deadline}</span>
+                      <TaskCountdownBadge deadline={task.deadline} />
                       <span>· ✅ {doneCount}/{trackMembers.length} {t('statusDone')}</span>
                       <button
                         type="button"

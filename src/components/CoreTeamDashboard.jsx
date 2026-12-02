@@ -3,6 +3,7 @@ import { Plus, Trash2, Megaphone, ClipboardList, Info } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import MaterialsCard from './MaterialsCard';
 import BestMembersCard from './BestMembersCard';
+import TaskCountdownBadge from './TaskCountdownBadge';
 
 export default function CoreTeamDashboard({ user, track, data, actions }) {
   const { t } = useLanguage();
@@ -131,7 +132,10 @@ export default function CoreTeamDashboard({ user, track, data, actions }) {
                 <div className="min-w-0 flex-1 break-words">
                   <h4 className="font-extrabold text-base" dir="auto">{task.title}</h4>
                   <p className="text-sm text-[var(--mute)]" dir="auto">{task.description}</p>
-                  <span className="text-xs font-bold text-[var(--mute)]">📅 {task.deadline}</span>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <span className="text-xs font-bold text-[var(--mute)]">📅 {task.deadline}</span>
+                    <TaskCountdownBadge deadline={task.deadline} />
+                  </div>
                 </div>
                 {task.createdBy === user.id && (
                   <button

@@ -11,7 +11,12 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACKS, TRACK_MAP } from '../config/tracks';
-import { getDailyEmailLimit, getRemainingEmailQuota, consumeEmailQuota } from '../utils/emailQuota';
+import {
+  getDailyEmailLimit,
+  getRemainingEmailQuota,
+  consumeEmailQuota,
+  getQuotaResetLabel,
+} from '../utils/emailQuota';
 
 const ROLE_FILTERS = ['high_board', 'lead', 'co_lead', 'core_team', 'member'];
 
@@ -425,8 +430,8 @@ export default function ApprovalPanel({
             {onSendBatchEmail && (
               <span className="text-[10px] font-bold text-[var(--mute)]">
                 {lang === 'ar'
-                  ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة`
-                  : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails`}
+                  ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة (${getQuotaResetLabel('ar')})`
+                  : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails (${getQuotaResetLabel('en')})`}
               </span>
             )}
           </div>

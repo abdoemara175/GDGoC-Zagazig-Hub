@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { safeHttpUrl } from '../utils/urlSafety';
 import MaterialsCard from './MaterialsCard';
 import BestMembersCard from './BestMembersCard';
+import TaskCountdownBadge from './TaskCountdownBadge';
 
 const STATUSES = ['To do', 'In progress', 'Done'];
 const SAFE_EXT_RE = /\.(png|jpe?g|webp|pdf|zip|txt|md)$/i;
@@ -152,6 +153,7 @@ export default function MemberDashboard({ user, track, data, actions }) {
                       <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[var(--paper)] text-[var(--ink)] border border-[var(--ink)]">
                         📅 {task.deadline}
                       </span>
+                      <TaskCountdownBadge deadline={task.deadline} />
                       {warn && (
                         <span
                           className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border border-[var(--ink)] inline-flex items-center gap-1 ${

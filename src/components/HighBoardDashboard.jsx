@@ -8,9 +8,11 @@ import TrackWorkspace from './TrackWorkspace';
 import AdminUsersModal from './AdminUsersModal';
 import ApprovalPanel from './ApprovalPanel';
 import MaterialsCard from './MaterialsCard';
+import TaskCountdownBadge from './TaskCountdownBadge';
 import { sendEmailViaAppsScript } from '../services/api';
 import { safeHttpUrl } from '../utils/urlSafety';
 import { consumeEmailQuota } from '../utils/emailQuota';
+import { generateDefaultPassword } from '../services/demoBackend';
 
 export default function HighBoardDashboard({
   user,
@@ -140,22 +142,60 @@ export default function HighBoardDashboard({
 
   const handleBatchPortalEmail = async (targets) => {
     const portalUrl = 'https://abdoemara175.github.io/GDGoC-Zagazig-Hub/';
+    const esc = (s) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     for (const target of targets) {
+      const trackLabel = target.title || target.role || 'Chapter';
+      const defaultPass = target.phone ? generateDefaultPassword(target.name, target.phone) : '';
+      const bodyLines = [
+        `Hello ${target.name || 'Member'},`,
+        '',
+        'We are excited to share that GDG On Campus Zagazig now has an official website (Season 5 Hub) where you can track your tasks, follow upcoming sessions, develop your skills, and record your attendance.',
+        '',
+        `Role / Track: ${trackLabel}`,
+        `Email / Login: ${target.email}`,
+        ...(defaultPass ? [`Password: ${defaultPass}`] : []),
+        `Open Our Website: ${portalUrl}`,
+        '',
+        'Please keep your credentials private.',
+        'Best regards,',
+        'Abdelrahman Emara',
+        'Chapter Lead · GDG On Campus Zagazig',
+      ];
+      const htmlBody = [
+        '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#f8f5ef;border:2px solid #231f2e;border-radius:16px;">',
+        '<h2 style="margin:0 0 8px;color:#231f2e;">GDG On Campus Zagazig · Season 5</h2>',
+        `<p style="margin:0 0 12px;color:#111827;line-height:1.5;">Hello <b>${esc(target.name || 'Member')}</b>,</p>`,
+        `<p style="margin:0 0 16px;color:#374151;line-height:1.5;">We now have an official <b>GDG On Campus Zagazig Website</b> where you can follow your <b>tasks</b>, check <b>sessions</b>, track your <b>skills &amp; progress</b>, and log your <b>attendance</b> for <b>${esc(trackLabel)}</b>.</p>`,
+        '<div style="background:#fff;border:1.5px solid #231f2e;border-radius:12px;padding:14px;margin-bottom:16px;">',
+        '<div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Username / Email</div>',
+        '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:#f3f4f6;padding:8px 10px;border-radius:8px;border:1px solid #d1d5db;">',
+        `<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#111827;">${esc(target.email)}</span>`,
+        `<a href="${portalUrl}#copy-user=${encodeURIComponent(target.email)}" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#231f2e;padding:5px 10px;border-radius:6px;text-decoration:none;">Copy Username</a>`,
+        '</div>',
+        ...(defaultPass
+          ? [
+              '<div style="margin-top:12px;font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Password</div>',
+              '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:#eef2ff;padding:8px 10px;border-radius:8px;border:1px solid #c7d2fe;">',
+              `<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#4285F4;">${esc(defaultPass)}</span>`,
+              `<a href="${portalUrl}#copy-pass=${encodeURIComponent(defaultPass)}" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#4285F4;padding:5px 10px;border-radius:6px;text-decoration:none;">Copy Password</a>`,
+              '</div>',
+            ]
+          : []),
+        '</div>',
+        `<a href="${portalUrl}" style="display:inline-block;background:#4285F4;color:#fff;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;border:2px solid #231f2e;font-size:14px;">Open Our Website</a>`,
+        '<p style="margin:16px 0 0;font-size:12px;color:#374151;">Best regards,<br/><b>Abdelrahman Emara</b><br/><span style="color:#6b7280;">Chapter Lead · GDG On Campus Zagazig</span></p>',
+        '</div>',
+      ].join('');
       await sendEmailViaAppsScript({
         to: target.email,
-        subject: 'GDG On Campus Zagazig (Season 5) — Portal Access',
-        body: [
-          `Hello ${target.name},`,
-          '',
-          `Your account on GDG On Campus Zagazig (Season 5 Hub) is ready:`,
-          `• Portal: ${portalUrl}`,
-          `• Email (Username): ${target.email}`,
-          `• Role: ${target.title || target.role}`,
-          '',
-          'Best regards,',
-          'Abdelrahman Emara',
-          'Chapter Lead · GDG On Campus Zagazig',
-        ].join('\n'),
+        subject: 'Welcome to GDG On Campus Zagazig (Season 5) — Your Portal Credentials',
+        body: bodyLines.join('\n'),
+        htmlBody,
       });
     }
   };
@@ -326,8 +366,9 @@ export default function HighBoardDashboard({
                 <div key={tk.id} className="paper-card-sm p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-extrabold text-sm truncate" dir="auto">{tk.title}</div>
-                    <div className="text-[11px] font-bold text-[var(--mute)]">
-                      {tk.deadline || '—'} · {(tk.targetRoles || ['all']).join(', ')}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--mute)] mt-0.5">
+                      <span>{tk.deadline || '—'} · {(tk.targetRoles || ['all']).join(', ')}</span>
+                      <TaskCountdownBadge deadline={tk.deadline} />
                     </div>
                   </div>
                   <button
