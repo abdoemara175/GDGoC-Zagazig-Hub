@@ -497,9 +497,29 @@ export async function provisionUser(adminUser, payload) {
   return { user: { id: cred.user.uid, ...userDoc }, generatedPassword: password };
 }
 
-export async function toggleUserActive(actorUser, targetUserId, active) {
-  if (!IS_LIVE) return demoBackend.toggleUserActive(actorUser.id, targetUserId, active);
-  await updateDoc(doc(db, 'users', targetUserId), { active: Boolean(active) });
+export async function toggleUserActive(actorUser, targetUserId, active, fired = false) {
+  if (!IS_LIVE) return demoBackend.toggleUserActive(actorUser.id, targetUserId, active, fired);
+  await updateDoc(doc(db, 'users', targetUserId), {
+    active: Boolean(active),
+    fired: Boolean(fired),
+  });
+}
+
+export async function batchToggleUserActive(actorUser, targetUserIds = [], active, fired = false) {
+  if (!IS_LIVE) {
+    for (const id of targetUserIds) {
+      demoBackend.toggleUserActive(actorUser.id, id, active, fired);
+    }
+    return;
+  }
+  await Promise.allSettled(
+    targetUserIds.map((id) =>
+      updateDoc(doc(db, 'users', id), {
+        active: Boolean(active),
+        fired: Boolean(fired),
+      })
+    )
+  );
 }
 
 export async function updateUserTracks(actorUser, targetUserId, trackIds) {

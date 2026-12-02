@@ -18,6 +18,7 @@ import {
   saveBestCoreTeam,
   provisionUser,
   toggleUserActive,
+  batchToggleUserActive,
   updateUserTracks,
   createSupportTicket,
   resolveSupportTicket,
@@ -150,7 +151,16 @@ function PortalShell() {
     saveBestMembers: async (tid, p) => { await saveBestMembers(user, tid, p); await refresh(); notify('Best Members updated'); },
     saveBestCoreTeam: async (tid, p) => { await saveBestCoreTeam(user, tid, p); await refresh(); notify('Best Core Team updated'); },
     createUser: async (p) => { const r = await provisionUser(user, p); await refresh(); notify('User provisioned'); return r; },
-    toggleUserActive: async (id, active) => { await toggleUserActive(user, id, active); await refresh(); notify('Account status updated'); },
+    toggleUserActive: async (id, active, fired = false) => {
+      await toggleUserActive(user, id, active, fired);
+      await refresh();
+      notify('Account status updated');
+    },
+    batchToggleUserActive: async (ids, active, fired = false) => {
+      await batchToggleUserActive(user, ids, active, fired);
+      await refresh();
+      notify(active ? 'Accounts activated!' : 'Accounts deactivated');
+    },
     updateUserTracks: async (id, trackIds) => { await updateUserTracks(user, id, trackIds); await refresh(); notify('Tracks updated'); },
     createTicket: async (p) => { await createSupportTicket(user, p); await refresh(); notify('Ticket sent to High Board & HR'); },
     resolveTicket: async (id, reply) => { await resolveSupportTicket(user, id, reply); await refresh(); notify('Ticket marked Done'); },

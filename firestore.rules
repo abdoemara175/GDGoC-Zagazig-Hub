@@ -17,6 +17,7 @@ service cloud.firestore {
     //   - title: string (optional, 0..100 chars)
     //   - trackIds: list<string> (required, max 25 items)
     //   - active: bool (required)
+    //   - fired: bool (optional)
     //   - createdAt: timestamp (required, immutable on update)
     //   - online: bool (optional)
     //   - lastSeenAt: timestamp (optional)
@@ -327,7 +328,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return hasOnlyAllowedFields([
-          'name', 'username', 'email', 'role', 'title', 'trackIds', 'active', 'createdAt',
+          'name', 'username', 'email', 'role', 'title', 'trackIds', 'active', 'fired', 'createdAt',
           'online', 'lastSeenAt'
         ]) &&
         hasRequiredFields([
@@ -340,6 +341,7 @@ service cloud.firestore {
         isValidOptionalString('title', 0, 100) &&
         isValidList(data.trackIds, 25) &&
         data.active is bool &&
+        (!('fired' in data) || data.fired is bool) &&
         data.createdAt is timestamp &&
         (!('online' in data) || data.online is bool) &&
         (!('lastSeenAt' in data) || data.lastSeenAt is timestamp);
@@ -663,7 +665,7 @@ service cloud.firestore {
             userRole() == 'lead' &&
             resource.data.role in ['core_team', 'member'] &&
             sharesTrack(resource.data.trackIds) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])) ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'fired'])) ||
           (isLeadOrCoLead() &&
             hasTrack('hr') &&
             resource.data.role == 'core_team' &&

@@ -935,6 +935,7 @@ export default function HighBoardDashboard({
         currentUser={user}
         users={data.users}
         onToggleActive={actions.toggleUserActive}
+        onBatchToggleActive={actions.batchToggleUserActive}
         onSendBatchEmail={handleBatchPortalEmail}
       />
 

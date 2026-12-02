@@ -649,7 +649,7 @@ export class DemoBackend {
     return { user: safe, generatedPassword: password };
   }
 
-  toggleUserActive(uid, targetUserId, active) {
+  toggleUserActive(uid, targetUserId, active, fired = false) {
     const db = this.load();
     const actor = this._requireUser(db, uid);
     const target = db.users.find((u) => u.id === targetUserId);
@@ -664,6 +664,7 @@ export class DemoBackend {
       }
     }
     target.active = Boolean(active);
+    target.fired = Boolean(fired);
     this.save(db);
   }
 
