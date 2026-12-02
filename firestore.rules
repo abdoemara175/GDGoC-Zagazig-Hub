@@ -13,6 +13,7 @@ service cloud.firestore {
     //   - name: string (required, 1..100 chars)
     //   - username: string (required, 1..60 chars)
     //   - email: string (required, valid email, <= 120 chars)
+    //   - phone: string (optional, 0..25 chars)
     //   - role: string (required, 'high_board' | 'lead' | 'co_lead' | 'core_team' | 'member')
     //   - title: string (optional, 0..100 chars)
     //   - trackIds: list<string> (required, max 25 items)
@@ -329,7 +330,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return hasOnlyAllowedFields([
-          'name', 'username', 'email', 'role', 'title', 'trackIds', 'active', 'fired', 'createdAt',
+          'name', 'username', 'email', 'phone', 'role', 'title', 'trackIds', 'active', 'fired', 'createdAt',
           'online', 'lastSeenAt', 'emailSent'
         ]) &&
         hasRequiredFields([
@@ -338,6 +339,7 @@ service cloud.firestore {
         validString(data.name, 1, 100) &&
         validString(data.username, 1, 60) &&
         isValidEmail(data.email) &&
+        isValidOptionalString('phone', 0, 25) &&
         data.role in ['high_board', 'lead', 'co_lead', 'core_team', 'member'] &&
         isValidOptionalString('title', 0, 100) &&
         isValidList(data.trackIds, 25) &&

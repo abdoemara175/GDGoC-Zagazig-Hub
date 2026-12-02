@@ -13,6 +13,7 @@ import { sendEmailViaAppsScript } from '../services/api';
 import { safeHttpUrl } from '../utils/urlSafety';
 import { consumeEmailQuota } from '../utils/emailQuota';
 import { generateDefaultPassword } from '../services/demoBackend';
+import { formatTime12h } from '../utils/timeFormat';
 
 export default function HighBoardDashboard({
   user,
@@ -156,6 +157,7 @@ export default function HighBoardDashboard({
         slice.map((target) => {
           const trackLabel = target.title || target.role || 'Chapter';
           const defaultPass = target.phone ? generateDefaultPassword(target.name, target.phone) : '';
+          const resetUrl = `${portalUrl}#reset-email=${encodeURIComponent(target.email)}`;
           const bodyLines = [
             `Hello ${target.name || 'Member'},`,
             '',
@@ -163,7 +165,9 @@ export default function HighBoardDashboard({
             '',
             `Role / Track: ${trackLabel}`,
             `Email / Login: ${target.email}`,
-            ...(defaultPass ? [`Password: ${defaultPass}`] : []),
+            defaultPass
+              ? `Password: ${defaultPass}`
+              : `Password: Set or reset your password here -> ${resetUrl}`,
             `Open Our Website: ${portalUrl}`,
             '',
             'Please keep your credentials private.',
@@ -177,20 +181,25 @@ export default function HighBoardDashboard({
             `<p style="margin:0 0 12px;color:#111827;line-height:1.5;">Hello <b>${esc(target.name || 'Member')}</b>,</p>`,
             `<p style="margin:0 0 16px;color:#374151;line-height:1.5;">We now have an official <b>GDG On Campus Zagazig Website</b> where you can follow your <b>tasks</b>, check <b>sessions</b>, track your <b>skills &amp; progress</b>, and log your <b>attendance</b> for <b>${esc(trackLabel)}</b>.</p>`,
             '<div style="background:#fff;border:1.5px solid #231f2e;border-radius:12px;padding:14px;margin-bottom:16px;">',
-            '<div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Username / Email</div>',
+            '<div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Email / Username</div>',
             '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:#f3f4f6;padding:8px 10px;border-radius:8px;border:1px solid #d1d5db;">',
             `<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#111827;">${esc(target.email)}</span>`,
-            `<a href="${portalUrl}#copy-user=${encodeURIComponent(target.email)}" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#231f2e;padding:5px 10px;border-radius:6px;text-decoration:none;">Copy Username</a>`,
+            `<a href="${portalUrl}#copy-user=${encodeURIComponent(target.email)}" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#231f2e;padding:5px 10px;border-radius:6px;text-decoration:none;">Copy Email</a>`,
             '</div>',
+            '<div style="margin-top:12px;font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Password</div>',
             ...(defaultPass
               ? [
-                  '<div style="margin-top:12px;font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;">Password</div>',
                   '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:#eef2ff;padding:8px 10px;border-radius:8px;border:1px solid #c7d2fe;">',
                   `<span style="font-family:Consolas,monospace;font-size:14px;font-weight:700;color:#4285F4;">${esc(defaultPass)}</span>`,
                   `<a href="${portalUrl}#copy-pass=${encodeURIComponent(defaultPass)}" style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#4285F4;padding:5px 10px;border-radius:6px;text-decoration:none;">Copy Password</a>`,
                   '</div>',
                 ]
-              : []),
+              : [
+                  '<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#eef2ff;padding:8px 10px;border-radius:8px;border:1px solid #c7d2fe;">',
+                  '<span style="font-size:12px;font-weight:700;color:#1e3a8a;">First name (lowercase) + 3 digits from your phone, or set a new one:</span>',
+                  `<a href="${resetUrl}" style="display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;color:#fff;background:#4285F4;padding:5px 10px;border-radius:6px;text-decoration:none;">Set / Reset Password</a>`,
+                  '</div>',
+                ]),
             '</div>',
             `<a href="${portalUrl}" style="display:inline-block;background:#4285F4;color:#fff;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;border:2px solid #231f2e;font-size:14px;">Open Our Website</a>`,
             '<p style="margin:16px 0 0;font-size:12px;color:#374151;">Best regards,<br/><b>Abdelrahman Emara</b><br/><span style="color:#6b7280;">Chapter Lead · GDG On Campus Zagazig</span></p>',
@@ -551,7 +560,9 @@ export default function HighBoardDashboard({
                     className="paper-card-sm px-3 py-1.5 text-xs font-extrabold flex items-center gap-2"
                   >
                     <span>{s.title}</span>
-                    <span className="text-[var(--mute)]">({s.startTime || s.time} - {s.endTime || '—'})</span>
+                    <span className="text-[var(--mute)]" dir="ltr">
+                      ({formatTime12h(s.startTime || s.time)} - {s.endTime ? formatTime12h(s.endTime) : '—'})
+                    </span>
                   </a>
                 ))}
               </div>

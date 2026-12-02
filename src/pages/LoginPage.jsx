@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Lock, Settings, Globe, Sun, Moon, Sparkles, Compass, Eye, EyeOff, Laptop, Code2, Cpu, ShieldCheck, Terminal, Smartphone } from 'lucide-react';
+import { sendPasswordResetEmail } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { IS_LIVE } from '../config/firebase';
+import { auth, EMAIL_DOMAIN, IS_LIVE } from '../config/firebase';
 
 const DEMO_ACCOUNTS = [
   { label: 'High Board (Abdelrahman)', u: 'abdo', p: '123456', badge: '#4285F4' },
@@ -18,6 +19,7 @@ export default function LoginPage({ onEnterGuest }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -33,8 +35,56 @@ export default function LoginPage({ onEnterGuest }) {
       setPassword(val);
       navigator.clipboard?.writeText(val).catch(() => {});
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } else if (hash.startsWith('#reset-email=')) {
+      const val = decodeURIComponent(hash.slice('#reset-email='.length));
+      setUsername(val);
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      if (IS_LIVE && auth && val.includes('@')) {
+        sendPasswordResetEmail(auth, val)
+          .then(() =>
+            setResetMsg(
+              lang === 'ar'
+                ? `تم إرسال رابط تعيين/تغيير الباسورد إلى ${val}`
+                : `Password reset link sent to ${val}`
+            )
+          )
+          .catch(() => {});
+      }
     }
-  }, []);
+  }, [lang]);
+
+  const handleForgotPassword = async () => {
+    setError('');
+    setResetMsg('');
+    const raw = username.trim().toLowerCase();
+    if (!raw) {
+      setError(
+        lang === 'ar'
+          ? 'اكتب الإيميل أو اسم المستخدم أولاً ثم اضغط تعيين الباسورد.'
+          : 'Enter your email or username first, then click Set / Reset Password.'
+      );
+      return;
+    }
+    const email = raw.includes('@') ? raw : `${raw}@${EMAIL_DOMAIN}`;
+    if (!IS_LIVE || !auth) {
+      setResetMsg(lang === 'ar' ? 'متاح في الوضع المباشر فقط.' : 'Available in live mode.');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setResetMsg(
+        lang === 'ar'
+          ? `تم إرسال رابط تعيين/تغيير الباسورد إلى ${email}`
+          : `Password reset link sent to ${email}`
+      );
+    } catch {
+      setError(
+        lang === 'ar'
+          ? 'تعذر إرسال رابط التعيين. تأكد من صحة الإيميل.'
+          : 'Could not send reset email. Check your email address.'
+      );
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -228,6 +278,11 @@ export default function LoginPage({ onEnterGuest }) {
               {error}
             </p>
           )}
+          {resetMsg && (
+            <p role="status" className="text-sm font-extrabold text-[#34a853] bg-green-50 dark:bg-green-950/40 border border-[#34a853] rounded-lg px-3 py-2">
+              {resetMsg}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -237,6 +292,16 @@ export default function LoginPage({ onEnterGuest }) {
             <Lock className="w-4 h-4" />
             {t('signIn')}
           </button>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="text-xs font-extrabold text-[#4285F4] hover:underline"
+            >
+              {lang === 'ar' ? 'نسيت الباسورد / تعيين باسورد جديد؟' : 'Forgot / Set Password?'}
+            </button>
+          </div>
         </form>
 
         <button

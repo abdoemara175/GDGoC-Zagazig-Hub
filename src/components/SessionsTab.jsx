@@ -6,6 +6,8 @@ import { safeHttpUrl } from '../utils/urlSafety';
 import { isManagerialCoreAsMember } from '../utils/roleAccess';
 import { validateSessionForm } from '../utils/formValidation';
 import { formatCountdown, getSessionState } from '../utils/countdown';
+import { formatTime12h } from '../utils/timeFormat';
+import TimePicker12h from './TimePicker12h';
 
 const ROLE_OPTIONS = [
   { id: 'lead', label: 'Lead' },
@@ -141,8 +143,9 @@ export default function SessionsTab({
           <div className="flex items-center gap-3 text-xs font-bold text-[var(--mute)] mt-1">
             <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> {s.date}</span>
             {(s.startTime || s.time) && (
-              <span className="flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" /> {s.startTime || s.time}{s.endTime ? ` → ${s.endTime}` : ''}
+              <span className="flex items-center gap-1" dir="ltr">
+                <Clock className="w-3.5 h-3.5" /> {formatTime12h(s.startTime || s.time)}
+                {s.endTime ? ` → ${formatTime12h(s.endTime)}` : ''}
               </span>
             )}
           </div>
@@ -353,26 +356,16 @@ export default function SessionsTab({
                 className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-semibold text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-extrabold mb-1">From</label>
-              <input
-                type="time"
-                required
-                value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-                className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-semibold text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-extrabold mb-1">To</label>
-              <input
-                type="time"
-                required
-                value={form.endTime}
-                onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-                className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-semibold text-sm"
-              />
-            </div>
+            <TimePicker12h
+              label="From"
+              value={form.startTime}
+              onChange={(val) => setForm({ ...form, startTime: val })}
+            />
+            <TimePicker12h
+              label="To"
+              value={form.endTime}
+              onChange={(val) => setForm({ ...form, endTime: val })}
+            />
           </div>
 
           <div className="sm:col-span-2">

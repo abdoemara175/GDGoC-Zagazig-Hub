@@ -467,6 +467,7 @@ export async function provisionUser(adminUser, payload) {
     name: payload.name,
     username,
     email: payload.email,
+    ...(payload.phone ? { phone: String(payload.phone).trim() } : {}),
     role: payload.role,
     title: payload.title || payload.role,
     trackIds: payload.role === 'high_board' ? TRACKS.map((t) => t.id) : payload.trackIds || [],
