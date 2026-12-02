@@ -158,8 +158,6 @@ export default function ApprovalPanel({
   const [showPhoneSync, setShowPhoneSync] = useState(false);
   const [phoneCsvText, setPhoneCsvText] = useState('');
 
-  const missingPhoneCount = baseList.filter((u) => !u.phone).length;
-
   useEffect(() => {
     if (!inspectedUser) return undefined;
     const onKey = (e) => {
@@ -175,6 +173,8 @@ export default function ApprovalPanel({
     if (currentUser.role === 'high_board') return true;
     return u.role === 'core_team' || u.role === 'member';
   });
+
+  const missingPhoneCount = baseList.filter((u) => !u.phone).length;
 
   const q = search.trim().toLowerCase();
   const filteredUsers = baseList.filter((u) => {

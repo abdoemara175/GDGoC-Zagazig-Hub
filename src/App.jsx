@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Component, useCallback, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { TRACKS } from './config/tracks';
@@ -361,12 +361,46 @@ function PortalShell() {
   );
 }
 
+class PortalErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-screen flex items-center justify-center p-4">
+          <div className="paper-card max-w-md w-full p-5 space-y-3 border-s-8 border-s-[#EA4335]">
+            <h2 className="font-display text-xl text-[#EA4335]">Something went wrong</h2>
+            <p className="text-xs font-bold text-[var(--mute)] break-words">
+              {this.state.error?.message || 'Unexpected UI error'}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="paper-btn bg-[#4285F4] text-white px-4 py-2 text-xs"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <LanguageProvider>
-      <AuthProvider>
-        <PortalShell />
-      </AuthProvider>
-    </LanguageProvider>
+    <PortalErrorBoundary>
+      <LanguageProvider>
+        <AuthProvider>
+          <PortalShell />
+        </AuthProvider>
+      </LanguageProvider>
+    </PortalErrorBoundary>
   );
 }
