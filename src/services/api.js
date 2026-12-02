@@ -579,6 +579,18 @@ export async function updateOwnCredentials(user, { newUsername, newPassword }) {
       changes: details,
       timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
     });
+    if (changes.includes('password') && user.email && APPS_SCRIPT_URL) {
+      sendEmailViaAppsScript({
+        to: user.email,
+        subject: 'Password Changed — GDG On Campus Zagazig (Season 5)',
+        body: [
+          `Hello ${user.name || 'Member'},`,
+          'Your password for GDG On Campus Zagazig (Season 5 Hub) has been changed successfully.',
+          'Portal: https://abdoemara175.github.io/GDGoC-Zagazig-Hub/',
+          'Abdelrahman Emara — Chapter Lead, GDG On Campus Zagazig',
+        ].join('\n'),
+      }).catch(() => {});
+    }
   }
 }
 

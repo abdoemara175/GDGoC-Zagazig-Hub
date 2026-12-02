@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Lock, Settings, Globe, Sun, Moon, Sparkles, Compass, Eye, EyeOff, Laptop, Code2, Cpu, ShieldCheck, Terminal, Smartphone } from 'lucide-react';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { auth, EMAIL_DOMAIN, IS_LIVE } from '../config/firebase';
+import { sendEmailViaAppsScript } from '../services/api';
 
 const DEMO_ACCOUNTS = [
   { label: 'High Board (Abdelrahman)', u: 'abdo', p: '123456', badge: '#4285F4' },
@@ -22,8 +23,31 @@ export default function LoginPage({ onEnterGuest }) {
   const [resetMsg, setResetMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [oobCode, setOobCode] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+  const [newResetPass, setNewResetPass] = useState('');
+  const [resetDone, setResetDone] = useState(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode');
+    const code = params.get('oobCode');
+    if (mode === 'resetPassword' && code && IS_LIVE && auth) {
+      verifyPasswordResetCode(auth, code)
+        .then((email) => {
+          setOobCode(code);
+          setResetEmail(email);
+          setUsername(email);
+        })
+        .catch(() => {
+          setError(
+            lang === 'ar'
+              ? 'رابط تغيير الباسورد منتهي الصلاحية أو غير صالح.'
+              : 'Password reset link is invalid or expired.'
+          );
+        });
+    }
+
     const hash = window.location.hash || '';
     if (hash.startsWith('#copy-user=')) {
       const val = decodeURIComponent(hash.slice('#copy-user='.length));
@@ -40,7 +64,10 @@ export default function LoginPage({ onEnterGuest }) {
       setUsername(val);
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       if (IS_LIVE && auth && val.includes('@')) {
-        sendPasswordResetEmail(auth, val)
+        sendPasswordResetEmail(auth, val, {
+          url: 'https://abdoemara175.github.io/GDGoC-Zagazig-Hub/',
+          handleCodeInApp: true,
+        })
           .then(() =>
             setResetMsg(
               lang === 'ar'
@@ -52,6 +79,58 @@ export default function LoginPage({ onEnterGuest }) {
       }
     }
   }, [lang]);
+
+  const handleConfirmReset = async (e) => {
+    e.preventDefault();
+    if (!oobCode || newResetPass.trim().length < 6) {
+      setError(
+        lang === 'ar'
+          ? 'كلمة المرور الجديدة لازم تكون 6 حروف أو أرقام على الأقل.'
+          : 'New password must be at least 6 characters.'
+      );
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      await confirmPasswordReset(auth, oobCode, newResetPass.trim());
+      if (resetEmail) {
+        sendEmailViaAppsScript({
+          to: resetEmail,
+          subject: 'Password Changed — GDG On Campus Zagazig (Season 5)',
+          body: [
+            'Hello,',
+            'Your password for GDG On Campus Zagazig (Season 5 Hub) has been changed successfully.',
+            `Email: ${resetEmail}`,
+            'Portal: https://abdoemara175.github.io/GDGoC-Zagazig-Hub/',
+            'Abdelrahman Emara — Chapter Lead, GDG On Campus Zagazig',
+          ].join('\n'),
+        }).catch(() => {});
+      }
+      setResetDone(true);
+      setResetMsg(
+        lang === 'ar'
+          ? 'تم تغيير الباسورد وحفظه بنجاح! جاري تحويلك للموقع...'
+          : 'Done! Password updated. Redirecting you into the portal...'
+      );
+      window.history.replaceState(null, '', window.location.pathname);
+      if (resetEmail) {
+        setTimeout(() => {
+          signIn(resetEmail, newResetPass.trim()).catch(() => {
+            setOobCode('');
+          });
+        }, 900);
+      }
+    } catch {
+      setError(
+        lang === 'ar'
+          ? 'تعذر تغيير الباسورد. اطلب رابط جديد.'
+          : 'Could not reset password. Please request a new link.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleForgotPassword = async () => {
     setError('');
@@ -71,7 +150,10 @@ export default function LoginPage({ onEnterGuest }) {
       return;
     }
     try {
-      await sendPasswordResetEmail(auth, email);
+      await sendPasswordResetEmail(auth, email, {
+        url: 'https://abdoemara175.github.io/GDGoC-Zagazig-Hub/',
+        handleCodeInApp: true,
+      });
       setResetMsg(
         lang === 'ar'
           ? `تم إرسال رابط تعيين/تغيير الباسورد إلى ${email}`
@@ -215,9 +297,53 @@ export default function LoginPage({ onEnterGuest }) {
           </div>
         </div>
 
-        <h1 className="font-display text-2xl sm:text-3xl mb-1">{t('loginTitle')}</h1>
-        <p className="text-xs sm:text-sm text-[var(--mute)] mb-4 sm:mb-5">{t('loginSub')}</p>
+        <h1 className="font-display text-2xl sm:text-3xl mb-1">
+          {oobCode
+            ? lang === 'ar'
+              ? 'تعيين باسورد جديد'
+              : 'Set New Password'
+            : t('loginTitle')}
+        </h1>
+        <p className="text-xs sm:text-sm text-[var(--mute)] mb-4 sm:mb-5">
+          {oobCode
+            ? resetEmail || ''
+            : t('loginSub')}
+        </p>
 
+        {oobCode ? (
+          <form onSubmit={handleConfirmReset} className="space-y-4">
+            <input
+              type="password"
+              required
+              minLength={6}
+              dir="ltr"
+              placeholder={lang === 'ar' ? 'اكتب الباسورد الجديد (6 حروف على الأقل)' : 'New password (min 6 chars)'}
+              value={newResetPass}
+              onChange={(e) => setNewResetPass(e.target.value)}
+              disabled={resetDone}
+              className="w-full border-2 border-[var(--ink)] rounded-xl px-3.5 py-2.5 bg-[var(--paper-sm)] font-semibold"
+            />
+            {error && (
+              <p role="alert" className="text-sm font-extrabold text-[#ea4335] bg-red-50 dark:bg-red-950/40 border border-[#ea4335] rounded-lg px-3 py-2">
+                {error}
+              </p>
+            )}
+            {resetMsg && (
+              <p role="status" className="text-sm font-extrabold text-[#34a853] bg-green-50 dark:bg-green-950/40 border border-[#34a853] rounded-lg px-3 py-2">
+                {resetMsg}
+              </p>
+            )}
+            {!resetDone && (
+              <button
+                type="submit"
+                disabled={loading}
+                className="paper-btn w-full bg-[#34A853] text-white py-2.5 font-extrabold"
+              >
+                {lang === 'ar' ? 'حفظ الباسورد والدخول للموقع' : 'Save Password & Enter Portal'}
+              </button>
+            )}
+          </form>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
           <div className="relative">
             <input
@@ -303,6 +429,7 @@ export default function LoginPage({ onEnterGuest }) {
             {t('signIn')}
           </button>
         </form>
+        )}
 
         <button
           type="button"
