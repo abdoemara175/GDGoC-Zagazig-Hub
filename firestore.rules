@@ -18,6 +18,8 @@ service cloud.firestore {
     //   - trackIds: list<string> (required, max 25 items)
     //   - active: bool (required)
     //   - createdAt: timestamp (required, immutable on update)
+    //   - online: bool (optional)
+    //   - lastSeenAt: timestamp (optional)
     //
     // Collection: tracks
     // Document ID: {trackId} (e.g., 'ai', 'frontend', 'hr')
@@ -172,7 +174,9 @@ service cloud.firestore {
     //   - trackId: string (required, 'general' or trackId, 1..60 chars, immutable)
     //   - title: string (required, 1..150 chars, immutable)
     //   - category: string (required, 'youtube' | 'record' | 'document' | 'other', immutable)
-    //   - url: string (required, valid http/https URL, <= 500 chars, immutable)
+    //   - url: string (optional, '' or valid http/https URL, <= 500 chars, immutable)
+    //   - items: list (optional, max 12 items, immutable)
+    //   - attachments: list (optional, max 5 items, immutable)
     //   - notes: string (optional, 0..1000 chars, immutable)
     //   - targetTrackIds: list<string> (optional, max 25 items, immutable)
     //   - targetRoles: list<string> (optional, max 10 items, 'all' | 'high_board' | 'lead' | 'co_lead' | 'core_team' | 'member', immutable)
@@ -323,7 +327,8 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return hasOnlyAllowedFields([
-          'name', 'username', 'email', 'role', 'title', 'trackIds', 'active', 'createdAt'
+          'name', 'username', 'email', 'role', 'title', 'trackIds', 'active', 'createdAt',
+          'online', 'lastSeenAt'
         ]) &&
         hasRequiredFields([
           'name', 'username', 'email', 'role', 'trackIds', 'active', 'createdAt'
@@ -335,7 +340,9 @@ service cloud.firestore {
         isValidOptionalString('title', 0, 100) &&
         isValidList(data.trackIds, 25) &&
         data.active is bool &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp &&
+        (!('online' in data) || data.online is bool) &&
+        (!('lastSeenAt' in data) || data.lastSeenAt is timestamp);
     }
 
     function isValidTrack(data) {
@@ -585,18 +592,20 @@ service cloud.firestore {
 
     function isValidMaterial(data) {
       return hasOnlyAllowedFields([
-          'trackId', 'title', 'category', 'url', 'notes',
+          'trackId', 'title', 'category', 'url', 'items', 'attachments', 'notes',
           'targetTrackIds', 'targetRoles',
           'authorId', 'authorName', 'authorRole', 'authorTrack', 'createdAt'
         ]) &&
         hasRequiredFields([
-          'trackId', 'title', 'category', 'url',
+          'trackId', 'title', 'category',
           'authorId', 'authorName', 'createdAt'
         ]) &&
         validString(data.trackId, 1, 60) &&
         validString(data.title, 1, 150) &&
         data.category in ['youtube', 'record', 'document', 'other'] &&
-        isValidUrl(data.url) &&
+        (!('url' in data) || (data.url is string && (data.url == '' || isValidUrl(data.url)))) &&
+        (!('items' in data) || isValidList(data.items, 12)) &&
+        (!('attachments' in data) || isValidList(data.attachments, 5)) &&
         isValidOptionalString('notes', 0, 1000) &&
         (!('targetTrackIds' in data) || isValidList(data.targetTrackIds, 25)) &&
         (!('targetRoles' in data) ||
@@ -649,7 +658,7 @@ service cloud.firestore {
             (resource.data.get('title', '') != 'Chapter Lead' || request.auth.uid == uid)) ||
           (isActiveUser() &&
             isOwner(uid) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])) ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username', 'online', 'lastSeenAt'])) ||
           (isActiveUser() &&
             userRole() == 'lead' &&
             resource.data.role in ['core_team', 'member'] &&

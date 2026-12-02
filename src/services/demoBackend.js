@@ -471,7 +471,7 @@ export class DemoBackend {
     this.save(db);
   }
 
-  addMaterial(uid, { trackId, title, category = 'other', url, notes = '', targetRoles = ['all'], targetTrackIds }) {
+  addMaterial(uid, { trackId, title, category = 'other', url = '', items = [], attachments = [], notes = '', targetRoles = ['all'], targetTrackIds }) {
     const db = this.load();
     const user = this._requireUser(db, uid);
     if (user.role === 'member') throw new Error('FORBIDDEN');
@@ -483,7 +483,9 @@ export class DemoBackend {
       trackId,
       title,
       category,
-      url,
+      url: url || items[0]?.url || '',
+      ...(items?.length ? { items } : {}),
+      ...(attachments?.length ? { attachments } : {}),
       notes,
       targetRoles,
       ...(targetTrackIds?.length ? { targetTrackIds } : {}),
@@ -779,6 +781,15 @@ export class DemoBackend {
     const user = this._requireUser(db, uid);
     if (!this._canManageEvents(user)) throw new Error('FORBIDDEN');
     db.events = (db.events || []).filter((e) => e.id !== eventId);
+    this.save(db);
+  }
+
+  updatePresence(uid, online) {
+    const db = this.load();
+    const u = db.users.find((x) => x.id === uid);
+    if (!u) return;
+    u.online = Boolean(online);
+    u.lastSeenAt = new Date().toISOString();
     this.save(db);
   }
 }

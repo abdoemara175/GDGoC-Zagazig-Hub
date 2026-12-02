@@ -28,6 +28,7 @@ import {
   subscribePublicEvents,
   createEvent,
   deleteEvent,
+  updateUserPresence,
 } from './services/api';
 import LoginPage from './pages/LoginPage';
 import GuestPage from './pages/GuestPage';
@@ -55,6 +56,21 @@ function PortalShell() {
   useEffect(() => {
     return subscribePublicEvents(setPublicEvents);
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    updateUserPresence(user.id, true);
+    const id = setInterval(() => {
+      updateUserPresence(user.id, true);
+    }, 60_000);
+    const handleUnload = () => updateUserPresence(user.id, false);
+    window.addEventListener('beforeunload', handleUnload);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('beforeunload', handleUnload);
+      updateUserPresence(user.id, false);
+    };
+  }, [user?.id]);
 
   const notify = (msg) => {
     setToastMsg(msg);
@@ -224,14 +240,26 @@ function PortalShell() {
       </div>
 
       {tab === 'sessions' ? (
-        <SessionsTab
-          user={user}
-          sessions={data.sessions}
-          sessionFeedback={data.sessionFeedback || []}
-          allowedTracks={allowedTracks}
-          onAddSession={actions.addSession}
-          onRateSession={actions.rateSession}
-        />
+        <>
+          <SessionsTab
+            user={user}
+            sessions={data.sessions}
+            sessionFeedback={data.sessionFeedback || []}
+            allowedTracks={allowedTracks}
+            onAddSession={actions.addSession}
+            onRateSession={actions.rateSession}
+          />
+          {user.role === 'high_board' && (
+            <HighBoardDashboard
+              user={user}
+              data={data}
+              mode="sessions_extras"
+              selectedTrackId={activeTrack.id}
+              onSelectTrack={setSelectedTrackId}
+              actions={actions}
+            />
+          )}
+        </>
       ) : user.role === 'high_board' ? (
         <HighBoardDashboard
           user={user}

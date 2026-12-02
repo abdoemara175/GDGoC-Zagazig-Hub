@@ -10,6 +10,7 @@ import ApprovalPanel from './ApprovalPanel';
 import MaterialsCard from './MaterialsCard';
 import { sendEmailViaAppsScript } from '../services/api';
 import { safeHttpUrl } from '../utils/urlSafety';
+import { consumeEmailQuota } from '../utils/emailQuota';
 
 export default function HighBoardDashboard({
   user,
@@ -80,6 +81,23 @@ export default function HighBoardDashboard({
   const totalProgress = data.progress.length || 1;
   const completionPct = Math.round((doneCount / totalProgress) * 100);
 
+  const nowMs = Date.now();
+  const onlineUsers = (data.users || []).filter((u) => {
+    if (!u.online) return false;
+    const raw = u.lastSeenAt;
+    const ms =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string'
+        ? Date.parse(raw)
+        : raw?.toMillis
+        ? raw.toMillis()
+        : raw?.seconds
+        ? raw.seconds * 1000
+        : 0;
+    return ms > 0 && nowMs - ms <= 180_000;
+  });
+
   const handleExportCsv = () => {
     const headers = ['Name', 'Username', 'Email', 'Role', 'Tracks', 'Tasks Done'];
     const rows = data.users.map((u) => {
@@ -109,6 +127,7 @@ export default function HighBoardDashboard({
 
     try {
       await sendEmailViaAppsScript({ to: emailForm.to, subject, body });
+      consumeEmailQuota(1);
       setEmailStatus('Sent via hrgdsczag@gmail.com!');
       setEmailForm((prev) => ({ ...prev, reason: '', subject: '', body: '' }));
     } catch {
@@ -162,6 +181,180 @@ export default function HighBoardDashboard({
     }
   };
 
+  if (mode === 'sessions_extras') {
+    const chapterTasks = (data.tasks || []).filter((tk) => tk.trackId === 'general' || tk.targetTrackIds?.length);
+    return (
+      <div className="space-y-6 mt-6">
+        <section className="paper-card p-5 space-y-3 border-s-8 border-s-[#4285F4]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-xl flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-[#4285F4]" />
+              {lang === 'ar' ? 'تاسكات الشابتر العامة والموجهة' : 'Chapter-Wide & Targeted Tasks'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowTaskModal((v) => !v)}
+              className="paper-btn bg-[#231f2e] text-white px-3 py-1.5 text-xs flex items-center gap-1.5"
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'إضافة تاسك عام' : 'Add Chapter Task'}
+            </button>
+          </div>
+
+          {showTaskModal && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const links = taskForm.links
+                  .split(/\s+/)
+                  .map((s) => s.trim())
+                  .filter((s) => /^https?:\/\//i.test(s));
+                await actions.createTask({
+                  trackId: taskForm.targetTrackIds.length === 1 ? taskForm.targetTrackIds[0] : 'general',
+                  targetTrackIds: taskForm.targetTrackIds.length > 1 ? taskForm.targetTrackIds : undefined,
+                  targetRoles: taskForm.targetRoles,
+                  title: taskForm.title,
+                  description: taskForm.description,
+                  deadline: taskForm.deadline,
+                  links,
+                });
+                setTaskForm({ title: '', description: '', deadline: '', links: '', targetTrackIds: [], targetRoles: ['all'] });
+                setShowTaskModal(false);
+              }}
+              className="space-y-3 bg-[var(--paper-sm)] p-4 rounded-xl border-2 border-[var(--ink)]"
+            >
+              <input
+                required
+                placeholder={t('title')}
+                value={taskForm.title}
+                onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+                className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper)] text-sm font-bold"
+              />
+              <textarea
+                placeholder={t('description')}
+                value={taskForm.description}
+                onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
+                className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper)] text-sm font-semibold"
+              />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  type="date"
+                  required
+                  value={taskForm.deadline}
+                  onChange={(e) => setTaskForm({ ...taskForm, deadline: e.target.value })}
+                  className="border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper)] text-sm font-bold"
+                />
+                <input
+                  dir="ltr"
+                  placeholder="Links (space-separated https://...)"
+                  value={taskForm.links}
+                  onChange={(e) => setTaskForm({ ...taskForm, links: e.target.value })}
+                  className="border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper)] text-sm font-semibold"
+                />
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-[var(--mute)] mb-1">
+                  {lang === 'ar' ? 'الأدوار المستهدفة:' : 'Target Roles:'}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {['all', 'high_board', 'lead', 'co_lead', 'core_team', 'member'].map((r) => {
+                    const active = taskForm.targetRoles.includes(r);
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() =>
+                          setTaskForm((prev) => {
+                            if (r === 'all') return { ...prev, targetRoles: ['all'] };
+                            const next = prev.targetRoles.filter((x) => x !== 'all');
+                            const upd = next.includes(r) ? next.filter((x) => x !== r) : [...next, r];
+                            return { ...prev, targetRoles: upd.length ? upd : ['all'] };
+                          })
+                        }
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border border-[var(--ink)] ${
+                          active ? 'bg-[#FBBC04] text-[#231f2e]' : 'bg-[var(--paper)]'
+                        }`}
+                      >
+                        {r === 'all' ? 'All' : t(`role_${r}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-[var(--mute)] mb-1">
+                  {lang === 'ar' ? 'التراكات المستهدفة (اتركها فارغة لكل التراكات):' : 'Target Tracks (leave empty for All Tracks):'}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TRACKS.map((tr) => {
+                    const active = taskForm.targetTrackIds.includes(tr.id);
+                    return (
+                      <button
+                        key={tr.id}
+                        type="button"
+                        onClick={() =>
+                          setTaskForm((prev) => ({
+                            ...prev,
+                            targetTrackIds: active
+                              ? prev.targetTrackIds.filter((x) => x !== tr.id)
+                              : [...prev.targetTrackIds, tr.id],
+                          }))
+                        }
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[var(--ink)] ${
+                          active ? 'bg-[#4285F4] text-white' : 'bg-[var(--paper)]'
+                        }`}
+                      >
+                        {tr.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <button type="submit" className="paper-btn bg-[#34A853] text-white px-4 py-1.5 text-xs">
+                {t('save')}
+              </button>
+            </form>
+          )}
+
+          {chapterTasks.length === 0 ? (
+            <p className="text-xs font-bold text-[var(--mute)]">
+              {lang === 'ar' ? 'لا توجد تاسكات عامة حالياً.' : 'No chapter-wide tasks posted yet.'}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {chapterTasks.map((tk) => (
+                <div key={tk.id} className="paper-card-sm p-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-sm truncate" dir="auto">{tk.title}</div>
+                    <div className="text-[11px] font-bold text-[var(--mute)]">
+                      {tk.deadline || '—'} · {(tk.targetRoles || ['all']).join(', ')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => actions.deleteTask(tk.id)}
+                    className="paper-btn bg-[#EA4335] text-white px-2.5 py-1 text-xs shrink-0"
+                  >
+                    {t('delete')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <MaterialsCard
+          user={user}
+          trackId="general"
+          materials={data.materials || []}
+          canEdit={true}
+          onAdd={actions.addMaterial}
+          onDelete={actions.deleteMaterial}
+        />
+      </div>
+    );
+  }
+
   if (mode === 'tracks') {
     return (
       <div className="space-y-6">
@@ -205,7 +398,7 @@ export default function HighBoardDashboard({
   return (
     <div className="space-y-6">
       {/* Top KPIs & Actions */}
-      <div className="grid sm:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="paper-card p-4 border-s-8 border-s-[#4285F4]">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold text-[#6b6478]">{t('totalMembers')}</span>
@@ -227,6 +420,43 @@ export default function HighBoardDashboard({
           </div>
           <div className="font-display text-3xl mt-1">{completionPct}%</div>
         </div>
+        <div className="paper-card p-4 border-s-8 border-s-[#FBBC04]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-extrabold text-[#6b6478]">
+              {lang === 'ar' ? 'المتواجدون الآن' : 'Online Now'}
+            </span>
+            <span className="w-3 h-3 rounded-full bg-[#34A853] animate-pulse" />
+          </div>
+          <div className="font-display text-3xl mt-1">{onlineUsers.length}</div>
+        </div>
+      </div>
+
+      {/* Who is Online Now */}
+      <div className="paper-card p-4 border-s-8 border-s-[#34A853]">
+        <div className="font-display text-base mb-1 flex items-center gap-2">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#34A853] animate-pulse" />
+          {lang === 'ar'
+            ? `المتواجدون على الموقع حالياً (${onlineUsers.length})`
+            : `Currently Online on Portal (${onlineUsers.length})`}
+        </div>
+        {onlineUsers.length === 0 ? (
+          <p className="text-xs font-bold text-[var(--mute)]">
+            {lang === 'ar' ? 'لا يوجد مستخدمون متصلون حالياً.' : 'No users online right now.'}
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {onlineUsers.map((ou) => (
+              <span
+                key={ou.id}
+                className="paper-card-sm px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-2"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#34A853]" />
+                <span>{ou.name}</span>
+                <span className="text-[var(--mute)]">({ou.title || t(`role_${ou.role}`)})</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Chapter Lead & HR Lead Exclusive Live Counts + Live Sessions */}
@@ -311,21 +541,6 @@ export default function HighBoardDashboard({
         >
           <Megaphone className="w-4 h-4" />
           {t('addAnnouncement')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowTaskModal((v) => !v)}
-          className="paper-btn bg-[#231f2e] text-white px-4 py-2 text-sm flex items-center gap-2"
-        >
-          <ClipboardList className="w-4 h-4" />
-          {lang === 'ar' ? 'تاسك عام' : 'Chapter Task'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowMatSection((v) => !v)}
-          className="paper-btn bg-[var(--paper-sm)] px-4 py-2 text-sm flex items-center gap-2"
-        >
-          {lang === 'ar' ? 'مراجع عامة' : 'Chapter Materials'}
         </button>
       </div>
 

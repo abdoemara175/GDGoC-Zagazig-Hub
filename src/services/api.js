@@ -296,11 +296,14 @@ export async function addAnnouncement(user, payload) {
 
 export async function addMaterial(user, payload) {
   if (!IS_LIVE) return demoBackend.addMaterial(user.id, payload);
+  const items = Array.isArray(payload.items) ? payload.items.slice(0, 12) : [];
+  const attachments = Array.isArray(payload.attachments) ? payload.attachments.slice(0, 5) : [];
+  const primaryUrl = String(payload.url || items[0]?.url || '').trim();
   const docData = {
     trackId: payload.trackId || 'general',
     title: String(payload.title || '').trim(),
     category: payload.category || 'other',
-    url: String(payload.url || '').trim(),
+    url: primaryUrl,
     notes: String(payload.notes || '').trim(),
     authorId: user.id,
     authorName: user.name,
@@ -308,6 +311,8 @@ export async function addMaterial(user, payload) {
     authorTrack: (user.trackIds || []).join(', '),
     createdAt: serverTimestamp(),
   };
+  if (items.length) docData.items = items;
+  if (attachments.length) docData.attachments = attachments;
   if (payload.targetRoles?.length) docData.targetRoles = payload.targetRoles;
   if (payload.targetTrackIds?.length) docData.targetTrackIds = payload.targetTrackIds;
   const ref = await addDoc(collection(db, 'materials'), docData);
@@ -626,4 +631,20 @@ export async function createEvent(user, payload) {
 export async function deleteEvent(user, eventId) {
   if (!IS_LIVE) return demoBackend.deleteEvent(user.id, eventId);
   await deleteDoc(doc(db, 'events', eventId));
+}
+
+export async function updateUserPresence(userId, online) {
+  if (!userId) return;
+  if (!IS_LIVE) {
+    demoBackend.updatePresence(userId, online);
+    return;
+  }
+  try {
+    await updateDoc(doc(db, 'users', userId), {
+      online: Boolean(online),
+      lastSeenAt: serverTimestamp(),
+    });
+  } catch {
+    // Presence heartbeat is best-effort; ignore transient network/auth errors.
+  }
 }

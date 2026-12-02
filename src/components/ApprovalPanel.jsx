@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { TRACKS, TRACK_MAP } from '../config/tracks';
+import { getDailyEmailLimit, getRemainingEmailQuota, consumeEmailQuota } from '../utils/emailQuota';
 
 const ROLE_FILTERS = ['high_board', 'lead', 'co_lead', 'core_team', 'member'];
 
@@ -60,7 +61,11 @@ function SlideToActivateButton({ count, lang, busy, onComplete }) {
       dir="ltr"
       role="slider"
       tabIndex={0}
-      aria-label={lang === 'ar' ? 'اسحب لتفعيل الحسابات المحددة' : 'Slide to activate selected accounts'}
+      aria-label={
+        lang === 'ar'
+          ? 'اسحب لتفعيل الحسابات وإرسال الإيميل'
+          : 'Slide to activate accounts and send email'
+      }
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress * 100)}
@@ -93,11 +98,11 @@ function SlideToActivateButton({ count, lang, busy, onComplete }) {
       >
         {busy
           ? lang === 'ar'
-            ? 'جاري التفعيل...'
-            : 'Activating...'
+            ? 'جاري التفعيل والإرسال...'
+            : 'Activating & Emailing...'
           : lang === 'ar'
-          ? `اسحب لتفعيل (${count}) حساب ←`
-          : `Slide to Activate (${count}) →`}
+          ? `اسحب لتفعيل وإرسال الإيميل (${count}) ←`
+          : `Slide to Activate & Email (${count}) →`}
       </span>
       {/* Draggable Thumb */}
       <div
@@ -123,6 +128,7 @@ export default function ApprovalPanel({
   const [checkedIds, setCheckedIds] = useState([]);
   const [busy, setBusy] = useState(false);
   const [batchMsg, setBatchMsg] = useState('');
+  const [remainingQuota, setRemainingQuota] = useState(() => getRemainingEmailQuota());
 
   const baseList = users.filter((u) => {
     if (u.id === currentUser.id) return false;
@@ -173,11 +179,16 @@ export default function ApprovalPanel({
     setBusy(true);
     setBatchMsg('');
     try {
+      const targets = baseList.filter((u) => checkedIds.includes(u.id));
       await Promise.all(checkedIds.map((id) => onToggleActive(id, true)));
+      if (onSendBatchEmail) {
+        await onSendBatchEmail(targets);
+        setRemainingQuota(consumeEmailQuota(targets.length));
+      }
       setBatchMsg(
         lang === 'ar'
-          ? `تم تفعيل ${checkedIds.length} حساب بنجاح!`
-          : `Activated ${checkedIds.length} selected account(s)!`
+          ? `تم تفعيل ${targets.length} حساب وإرسال إيميل البوابة بنجاح!`
+          : `Activated ${targets.length} account(s) and sent portal email!`
       );
       setCheckedIds([]);
     } catch (err) {
@@ -400,33 +411,22 @@ export default function ApprovalPanel({
             onComplete={handleSlideActivate}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleBatchDeactivate}
-                className="paper-btn bg-[var(--paper)] px-3 py-1.5 text-xs inline-flex items-center gap-1 text-[#EA4335]"
-              >
-                <PowerOff className="w-3.5 h-3.5" />
-                {lang === 'ar' ? `إيقاف المحدد (${checkedIds.length})` : `Deactivate (${checkedIds.length})`}
-              </button>
-              {onSendBatchEmail && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleBatchEmail}
-                  className="paper-btn bg-[#4285F4] text-white px-3 py-1.5 text-xs inline-flex items-center gap-1"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  {lang === 'ar'
-                    ? `إرسال إيميل البوابة (${checkedIds.length})`
-                    : `Send Portal Email (${checkedIds.length})`}
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleBatchDeactivate}
+              className="paper-btn bg-[var(--paper)] px-3 py-1.5 text-xs inline-flex items-center gap-1 text-[#EA4335]"
+            >
+              <PowerOff className="w-3.5 h-3.5" />
+              {lang === 'ar'
+                ? `إيقاف الصلاحية (${checkedIds.length})`
+                : `Deactivate / Revoke (${checkedIds.length})`}
+            </button>
             {onSendBatchEmail && (
               <span className="text-[10px] font-bold text-[var(--mute)]">
-                {lang === 'ar' ? 'حد Gmail اليومي: 100 رسالة/يوم' : 'Gmail daily limit: 100 emails/day'}
+                {lang === 'ar'
+                  ? `المتبقي اليوم: ${remainingQuota} / ${getDailyEmailLimit()} رسالة`
+                  : `Remaining today: ${remainingQuota} / ${getDailyEmailLimit()} emails`}
               </span>
             )}
           </div>
