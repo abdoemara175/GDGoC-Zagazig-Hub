@@ -4,6 +4,7 @@ import { TRACKS } from '../config/tracks';
 import { CHAPTER_INFO, HIGH_BOARD_LIST, TRACK_LEADS_LIST, TRACK_BRIEFS } from '../config/guestData';
 import { useLanguage } from '../context/LanguageContext';
 import { submitJoinRequest } from '../services/api';
+import { validateJoinRequest } from '../utils/formValidation';
 
 const UNIVERSITIES = ['Zagazig University', 'Zagazig National University', 'El Obour Institute', 'Other'];
 const FACULTIES = ['Engineering', 'Computer and Information', 'Science', 'Education', 'Other'];
@@ -30,9 +31,14 @@ export default function GuestPage({ onBackToLogin }) {
   const handleJoinSubmit = async (e) => {
     e.preventDefault();
     setJoinErr('');
+    const check = validateJoinRequest(joinForm, lang);
+    if (!check.ok) {
+      setJoinErr(check.error);
+      return;
+    }
     setSubmitting(true);
     try {
-      await submitJoinRequest(joinForm);
+      await submitJoinRequest({ ...joinForm, email: check.email, phone: check.normalizedPhone });
       setSubmitted(true);
       setJoinForm({
         name: '',

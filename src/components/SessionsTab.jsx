@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { TRACK_MAP } from '../config/tracks';
 import { safeHttpUrl } from '../utils/urlSafety';
 import { isManagerialCoreAsMember } from '../utils/roleAccess';
+import { validateSessionForm } from '../utils/formValidation';
 
 const ROLE_OPTIONS = [
   { id: 'lead', label: 'Lead' },
@@ -41,8 +42,9 @@ export default function SessionsTab({
   onAddSession,
   onRateSession,
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [showForm, setShowForm] = useState(false);
+  const [sessionErr, setSessionErr] = useState('');
   const [ratingSessionId, setRatingSessionId] = useState(null);
   const [evalForm, setEvalForm] = useState({
     contentRating: 5,
@@ -90,7 +92,13 @@ export default function SessionsTab({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await onAddSession(form);
+    setSessionErr('');
+    const check = validateSessionForm(form, lang);
+    if (!check.ok) {
+      setSessionErr(check.error);
+      return;
+    }
+    await onAddSession({ ...form, link: check.link });
     setForm((prev) => ({ ...prev, title: '', link: '' }));
     setShowForm(false);
   };
@@ -343,6 +351,12 @@ export default function SessionsTab({
               })}
             </div>
           </div>
+
+          {sessionErr && (
+            <p role="alert" className="sm:col-span-2 text-xs font-extrabold text-[#EA4335] bg-red-50 dark:bg-red-950/30 border border-[#EA4335] rounded-lg px-3 py-2">
+              {sessionErr}
+            </p>
+          )}
 
           <div className="sm:col-span-2 flex justify-end gap-2">
             <button type="button" onClick={() => setShowForm(false)} className="paper-btn bg-[var(--paper-sm)] px-4 py-1.5 text-sm">
