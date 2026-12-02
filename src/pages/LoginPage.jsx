@@ -273,6 +273,16 @@ export default function LoginPage({ onEnterGuest }) {
             </button>
           </div>
 
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="text-xs font-extrabold text-[#4285F4] hover:underline"
+            >
+              {lang === 'ar' ? 'نسيت الباسورد / تعيين باسورد جديد؟' : 'Forgot / Set Password?'}
+            </button>
+          </div>
+
           {error && (
             <p role="alert" className="text-sm font-extrabold text-[#ea4335] bg-red-50 dark:bg-red-950/40 border border-[#ea4335] rounded-lg px-3 py-2">
               {error}
@@ -292,16 +302,6 @@ export default function LoginPage({ onEnterGuest }) {
             <Lock className="w-4 h-4" />
             {t('signIn')}
           </button>
-
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={handleForgotPassword}
-              className="text-xs font-extrabold text-[#4285F4] hover:underline"
-            >
-              {lang === 'ar' ? 'نسيت الباسورد / تعيين باسورد جديد؟' : 'Forgot / Set Password?'}
-            </button>
-          </div>
         </form>
 
         <button

@@ -392,6 +392,8 @@ export default function HighBoardDashboard({
                   <img
                     src={`${import.meta.env.BASE_URL}${tr.image}`}
                     alt={tr.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-5 h-5 rounded-full object-cover border border-[#231f2e]"
                   />
                   <span>{tr.name}</span>

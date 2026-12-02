@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { TRACKS } from './config/tracks';
@@ -33,17 +33,18 @@ import {
   updateUserPresence,
 } from './services/api';
 import LoginPage from './pages/LoginPage';
-import GuestPage from './pages/GuestPage';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import EventBanner from './components/EventBanner';
 import { collectDueSessionReminders } from './utils/sessionReminders';
-import HighBoardDashboard from './components/HighBoardDashboard';
-import TrackWorkspace from './components/TrackWorkspace';
-import CoreTeamDashboard from './components/CoreTeamDashboard';
-import MemberDashboard from './components/MemberDashboard';
-import SessionsTab from './components/SessionsTab';
 import FloatingHelpWidget from './components/FloatingHelpWidget';
+
+const GuestPage = lazy(() => import('./pages/GuestPage'));
+const HighBoardDashboard = lazy(() => import('./components/HighBoardDashboard'));
+const TrackWorkspace = lazy(() => import('./components/TrackWorkspace'));
+const CoreTeamDashboard = lazy(() => import('./components/CoreTeamDashboard'));
+const MemberDashboard = lazy(() => import('./components/MemberDashboard'));
+const SessionsTab = lazy(() => import('./components/SessionsTab'));
 
 function PortalShell() {
   const { user, signOut } = useAuth();
@@ -81,8 +82,32 @@ function PortalShell() {
 
   const refresh = useCallback(async () => {
     if (!user || !user.active) return;
-    const res = await fetchPortalData(user);
-    setData(res);
+    try {
+      const res = await fetchPortalData(user);
+      setData(res);
+      try {
+        localStorage.setItem(`gdg_portal_cache_${user.id}`, JSON.stringify(res));
+      } catch {}
+    } catch {
+      // Keep cached data if already hydrated; otherwise unblock UI with empty shell
+      setData((prev) =>
+        prev || {
+          users: [user],
+          tasks: [],
+          progress: [],
+          feedback: [],
+          announcements: [],
+          sessions: [],
+          materials: [],
+          bestMembers: {},
+          bestCoreTeam: {},
+          supportTickets: [],
+          sessionFeedback: [],
+          joinRequests: [],
+          auditLogs: [],
+        }
+      );
+    }
   }, [user]);
 
   useEffect(() => {
@@ -106,6 +131,10 @@ function PortalShell() {
       setGuestMode(false);
       setSelectedTrackId(user.trackIds?.[0] || 'ai');
       if (user.active) {
+        try {
+          const cached = localStorage.getItem(`gdg_portal_cache_${user.id}`);
+          if (cached) setData(JSON.parse(cached));
+        } catch {}
         refresh();
       } else {
         setData(null);
@@ -160,7 +189,9 @@ function PortalShell() {
         <EventBanner user={null} events={publicEvents} />
         <div className="flex-1 flex flex-col">
           {guestMode ? (
-            <GuestPage onBackToLogin={() => setGuestMode(false)} />
+            <Suspense fallback={<div className="flex-1 flex items-center justify-center font-display text-xl">Loading...</div>}>
+              <GuestPage onBackToLogin={() => setGuestMode(false)} />
+            </Suspense>
           ) : (
             <LoginPage onEnterGuest={() => setGuestMode(true)} />
           )}
@@ -299,45 +330,47 @@ function PortalShell() {
         )}
       </div>
 
-      {tab === 'sessions' ? (
-        <>
-          <SessionsTab
-            user={user}
-            sessions={data.sessions}
-            sessionFeedback={data.sessionFeedback || []}
-            allowedTracks={allowedTracks}
-            onAddSession={actions.addSession}
-            onRateSession={actions.rateSession}
-          />
-          {user.role === 'high_board' && (
-            <HighBoardDashboard
+      <Suspense fallback={<div className="py-10 text-center font-display text-lg">Loading...</div>}>
+        {tab === 'sessions' ? (
+          <>
+            <SessionsTab
               user={user}
-              data={data}
-              mode="sessions_extras"
-              selectedTrackId={activeTrack.id}
-              onSelectTrack={setSelectedTrackId}
-              actions={actions}
+              sessions={data.sessions}
+              sessionFeedback={data.sessionFeedback || []}
+              allowedTracks={allowedTracks}
+              onAddSession={actions.addSession}
+              onRateSession={actions.rateSession}
             />
-          )}
-        </>
-      ) : user.role === 'high_board' ? (
-        <HighBoardDashboard
-          user={user}
-          data={data}
-          mode={tab === 'manage' ? 'manage' : 'tracks'}
-          selectedTrackId={activeTrack.id}
-          onSelectTrack={setSelectedTrackId}
-          actions={actions}
-        />
-      ) : user.role === 'lead' || user.role === 'co_lead' || isHrCoreTeam(user) ? (
-        <TrackWorkspace user={user} track={activeTrack} data={data} actions={actions} />
-      ) : isManagerialCoreAsMember(user) ? (
-        <MemberDashboard user={user} track={activeTrack} data={data} actions={actions} />
-      ) : user.role === 'core_team' ? (
-        <CoreTeamDashboard user={user} track={activeTrack} data={data} actions={actions} />
-      ) : (
-        <MemberDashboard user={user} track={activeTrack} data={data} actions={actions} />
-      )}
+            {user.role === 'high_board' && (
+              <HighBoardDashboard
+                user={user}
+                data={data}
+                mode="sessions_extras"
+                selectedTrackId={activeTrack.id}
+                onSelectTrack={setSelectedTrackId}
+                actions={actions}
+              />
+            )}
+          </>
+        ) : user.role === 'high_board' ? (
+          <HighBoardDashboard
+            user={user}
+            data={data}
+            mode={tab === 'manage' ? 'manage' : 'tracks'}
+            selectedTrackId={activeTrack.id}
+            onSelectTrack={setSelectedTrackId}
+            actions={actions}
+          />
+        ) : user.role === 'lead' || user.role === 'co_lead' || isHrCoreTeam(user) ? (
+          <TrackWorkspace user={user} track={activeTrack} data={data} actions={actions} />
+        ) : isManagerialCoreAsMember(user) ? (
+          <MemberDashboard user={user} track={activeTrack} data={data} actions={actions} />
+        ) : user.role === 'core_team' ? (
+          <CoreTeamDashboard user={user} track={activeTrack} data={data} actions={actions} />
+        ) : (
+          <MemberDashboard user={user} track={activeTrack} data={data} actions={actions} />
+        )}
+      </Suspense>
 
       <FloatingHelpWidget
         user={user}

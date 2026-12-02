@@ -291,6 +291,8 @@ export default function GuestPage({ onBackToLogin }) {
                 <img
                   src={`${import.meta.env.BASE_URL}${tr.image}`}
                   alt={tr.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-12 h-12 rounded-full object-cover border-2 border-[var(--ink)]"
                 />
                 <div>
