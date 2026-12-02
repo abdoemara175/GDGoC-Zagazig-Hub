@@ -660,6 +660,13 @@ export default function ApprovalPanel({
         {renderUserGrid(approvalList, approvalChecked, setApprovalChecked, 'bg-amber-500', 'bg-[var(--paper-sm)]')}
 
         <div className={`p-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--paper-sm)] space-y-2 ${approvalChecked.length === 0 ? 'opacity-65' : ''}`}>
+          {approvalChecked.some((id) => !baseList.find((u) => u.id === id)?.phone) && (
+            <div className="text-[11px] font-extrabold text-[#EA4335]">
+              {lang === 'ar'
+                ? 'تنبيه: بعض الحسابات المحددة بدون رقم تليفون — استخدم Sync Phones أعلاه عشان يتبعت الباسورد الفعلي.'
+                : 'Note: Some selected accounts are missing a phone number — use Sync Phones above so their actual Password is included.'}
+            </div>
+          )}
           <SlideToActivateButton
             count={approvalChecked.length}
             lang={lang}

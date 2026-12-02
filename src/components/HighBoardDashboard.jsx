@@ -149,16 +149,15 @@ export default function HighBoardDashboard({
       const slice = targets.slice(i, i + CHUNK);
       const results = await Promise.allSettled(
         slice.map((target) => {
-          const defaultPass = target.phone ? generateDefaultPassword(target.name, target.phone) : '';
+          const actualPass = target.phone ? generateDefaultPassword(target.name, target.phone) : '';
           const resetUrl = `${portalUrl}#reset-email=${encodeURIComponent(target.email)}`;
           const body = [
             `Hello ${target.name || 'Member'},`,
             'We are excited to share that GDG On Campus Zagazig now has an official website (Season 5 Hub) where you can track your tasks, follow upcoming sessions, develop your skills, and record your attendance.',
             '',
             `Email: ${target.email}`,
-            defaultPass
-              ? `Password: ${defaultPass}`
-              : `Password: Your first name (lowercase) + 3 digits from your phone (or set/reset here: ${resetUrl})`,
+            ...(actualPass ? [`Password: ${actualPass}`] : []),
+            `Reset Password: ${resetUrl}`,
             `Portal: ${portalUrl}`,
             'Abdelrahman Emara — Chapter Lead, GDG On Campus Zagazig',
           ].join('\n');
