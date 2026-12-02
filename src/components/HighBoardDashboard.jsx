@@ -153,7 +153,6 @@ export default function HighBoardDashboard({
           const resetUrl = `${portalUrl}#reset-email=${encodeURIComponent(target.email)}`;
           const body = [
             `Hello ${target.name || 'Member'},`,
-            '',
             'We are excited to share that GDG On Campus Zagazig now has an official website (Season 5 Hub) where you can track your tasks, follow upcoming sessions, develop your skills, and record your attendance.',
             '',
             `Email: ${target.email}`,
@@ -161,10 +160,7 @@ export default function HighBoardDashboard({
               ? `Password: ${defaultPass}`
               : `Password: Your first name (lowercase) + 3 digits from your phone (or set/reset here: ${resetUrl})`,
             `Portal: ${portalUrl}`,
-            '',
-            'Best regards,',
-            'Abdelrahman Emara',
-            'Chapter Lead · GDG On Campus Zagazig',
+            'Abdelrahman Emara — Chapter Lead, GDG On Campus Zagazig',
           ].join('\n');
           return sendEmailViaAppsScript({
             to: target.email,
