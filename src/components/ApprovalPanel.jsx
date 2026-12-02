@@ -71,7 +71,7 @@ function SlideToActivateButton({ count, lang, busy, labelBusy, labelIdle, onComp
   const handlePointerMove = (e) => {
     if (!dragging || busy || completedRef.current) return;
     const val = updateFromClientX(e.clientX);
-    if (val >= 0.88) {
+    if (val >= 0.85) {
       triggerComplete();
     }
   };
@@ -80,7 +80,7 @@ function SlideToActivateButton({ count, lang, busy, labelBusy, labelIdle, onComp
     if (!dragging || busy || completedRef.current) return;
     setDragging(false);
     const finalVal = updateFromClientX(e.clientX);
-    if (finalVal >= 0.72) {
+    if (finalVal >= 0.65) {
       await triggerComplete();
     } else {
       setProgress(0);

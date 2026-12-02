@@ -592,11 +592,11 @@ export async function sendEmailViaAppsScript({ to, subject, body, htmlBody }) {
     await fetch(APPS_SCRIPT_URL, {
       method: 'POST',
       mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       signal: ctrl.signal,
       body: JSON.stringify({
         action: 'sendEmail',
-        to,
+        to: String(to || '').trim(),
         subject,
         body,
         ...(htmlBody ? { htmlBody } : {}),
