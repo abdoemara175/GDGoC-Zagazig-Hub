@@ -256,7 +256,7 @@ export default function SessionsTab({
               placeholder={t('evalComment')}
               value={evalForm.comment}
               onChange={(e) => setEvalForm({ ...evalForm, comment: e.target.value })}
-              className="w-full border border-[var(--ink)] rounded-lg px-2.5 py-1.5 text-xs bg-white"
+              className="w-full border border-[var(--ink)] rounded-lg px-2.5 py-1.5 text-xs bg-[var(--paper-sm)] text-[var(--ink)]"
             />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setRatingSessionId(null)} className="paper-btn bg-[var(--paper-sm)] px-3 py-1 text-xs">
@@ -314,7 +314,7 @@ export default function SessionsTab({
             <select
               value={form.trackId}
               onChange={(e) => setForm({ ...form, trackId: e.target.value })}
-              className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-bold text-sm"
+              className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-[var(--ink)] font-bold text-sm"
             >
               {isBoard && <option value="general">General (All Chapter)</option>}
               {allowedTracks.map((tr) => (
@@ -330,7 +330,7 @@ export default function SessionsTab({
               required
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-semibold text-sm"
+              className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-[var(--ink)] font-semibold text-sm"
             />
           </div>
           <div>
@@ -342,7 +342,7 @@ export default function SessionsTab({
               placeholder="https://meet.google.com/..."
               value={form.link}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
-              className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-semibold text-sm"
+              className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-[var(--ink)] font-semibold text-sm"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -353,7 +353,7 @@ export default function SessionsTab({
                 required
                 value={form.date}
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
-                className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-white font-semibold text-sm"
+                className="w-full border-2 border-[var(--ink)] rounded-xl px-3 py-2 bg-[var(--paper-sm)] text-[var(--ink)] font-semibold text-sm"
               />
             </div>
             <TimePicker12h
